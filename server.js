@@ -26,6 +26,18 @@ const RANKS = [
   { label: "R", value: 10, num: 10, fileCode: "10" }
 ];
 
+const BOT_NAMES = [
+  "Pippo", "Lillo", "Tobia", "Micio", "Briciola", "Gino", "Nino", "Rocco", "Cleo", "Zoe",
+  "Mimmo", "Poldo", "Bubi", "Lola", "Tito", "Fufi", "Golia", "Brisco", "Artù", "Otto",
+  "Birba", "Ciro", "Dante", "Elvis", "Fido", "Geppo", "Hugo", "Iago", "Jolly", "Kira",
+  "Leo", "Moka", "Nala", "Oscar", "Paco", "Quark", "Rudy", "Sissi", "Theo", "Ugo",
+  "Vito", "Wally", "Xena", "Yogi", "Zorro", "Biscotto", "Cannolo", "Tartufo", "Pistacchio", "Nocciola",
+  "Brontolo", "Pallino", "Ciccio", "Spillo", "Lampo", "Nuvola", "Raggio", "Sasso", "Piuma", "Chicco",
+  "Fagiolo", "Polpetta", "Muffin", "Brioche", "Tiramisù", "Gelato", "Cappuccino", "Espresso", "Caramello", "Marshmallow",
+  "Scintilla", "Baccello", "Ghianda", "Castagna", "Mandorla", "Limone", "Mela", "Pera", "Fico", "Uva",
+  "GattoMatto", "AssoDiCuori", "ReDiCoppe", "FanteVeloce", "Barone", "Duca", "Contino", "Marchese", "Mago", "Genio"
+];
+
 function shuffle(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -100,25 +112,48 @@ function activePlayers(room) {
   return room.players.filter((p) => p.lives > 0);
 }
 
+function pickBotNames(count, usedNames = new Set()) {
+  const available = shuffle(BOT_NAMES.filter((n) => !usedNames.has(n)));
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    if (available[i]) {
+      out.push(available[i]);
+      usedNames.add(available[i]);
+    } else {
+      const fallback = `Automa ${i + 1}`;
+      out.push(fallback);
+    }
+  }
+  return out;
+}
+
 function syncBotsToCapacity(room, desiredBots) {
   const maxP = maxPlayersForGame(room.game);
   const humans = room.players.filter((p) => !p.isBot);
   const clamped = Math.max(0, Math.min(maxP - humans.length, Number(desiredBots) || 0));
   room.botCountSetting = clamped;
-  const bots = [];
-  for (let i = 0; i < clamped; i++) {
-    bots.push({
-      id: `bot_${i + 1}`,
-      name: `Bot ${i + 1}`,
-      isBot: true,
-      lives: room.livesSetting,
-      hand: [],
-      bid: null,
-      tricks: 0,
-      headChoice: null
-    });
-  }
-  room.players = [...humans, ...bots];
+
+  const existingBots = room.players.filter((p) => p.isBot);
+  const usedNames = new Set(humans.map((h) => h.name));
+  const keptBots = existingBots.slice(0, clamped).map((b) => {
+    usedNames.add(b.name);
+    return { ...b, lives: room.livesSetting };
+  });
+
+  const missingCount = Math.max(0, clamped - keptBots.length);
+  const newNames = pickBotNames(missingCount, usedNames);
+  const addedBots = newNames.map((name, i) => ({
+    id: `bot_${Date.now()}_${keptBots.length + i + 1}`,
+    name,
+    isBot: true,
+    lives: room.livesSetting,
+    hand: [],
+    bid: null,
+    tricks: 0,
+    headChoice: null
+  }));
+
+  room.players = [...humans, ...keptBots, ...addedBots];
 }
 
 function isSpecialCard(card, specialCard) {
