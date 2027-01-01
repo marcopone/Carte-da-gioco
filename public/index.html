@@ -198,34 +198,6 @@
       box-shadow: 0 14px 32px rgba(0,0,0,0.6);
     }
 
-    .p-card.eliminated {
-      background: linear-gradient(135deg, rgba(125, 22, 28, 0.88), rgba(65, 12, 18, 0.96)) !important;
-      border: 1px solid rgba(255, 91, 102, 0.9) !important;
-      box-shadow: inset 0 0 0 1px rgba(255, 35, 50, 0.18), 0 0 14px rgba(180, 20, 35, 0.18);
-      opacity: 0.82;
-    }
-    .mini-badge.eliminated-badge {
-      color: #fff;
-      background: #a51f2b;
-      border: 1px solid #ff7b83;
-      font-weight: 900;
-      letter-spacing: .04em;
-    }
-    #nextRoundBtn {
-      width: 100%;
-      justify-content: center;
-      align-items: center;
-      gap: 8px;
-      font-weight: 850;
-      min-height: 48px;
-      margin: 12px 0;
-    }
-    #nextRoundBtn:disabled {
-      opacity: .72;
-      cursor: default;
-      filter: saturate(.75);
-    }
-
     @keyframes lifeLossFlash {
       0% { opacity: 0; }
       18% { opacity: 0.62; }
@@ -560,13 +532,28 @@
       try { return JSON.parse(localStorage.getItem("cardRoomSession") || "null"); }
       catch (_) { return null; }
     })();
-    const socket = io({ auth: { resumeToken: savedRoomSession?.token || null } });
-    let roomResumeToken = savedRoomSession?.token || null;
-    function ensureRoomResumeToken() {
-      if (!roomResumeToken) roomResumeToken = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
-      socket.auth = { ...(socket.auth || {}), resumeToken: roomResumeToken };
-      return roomResumeToken;
+    const makePlayerId = () => (crypto.randomUUID ? crypto.randomUUID() : `p-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    let roomPlayerId = savedRoomSession?.playerId || savedRoomSession?.token || makePlayerId();
+    let savedRoomId = savedRoomSession?.roomId || savedRoomSession?.code || null;
+    const socket = io({ autoConnect: true, auth: { playerId: roomPlayerId, roomId: savedRoomId } });
+    function saveRoomSession(code, game, name) {
+      savedRoomId = code;
+      localStorage.setItem("cardRoomSession", JSON.stringify({ playerId: roomPlayerId, roomId: code, code, game, name }));
+      socket.auth = { ...(socket.auth || {}), playerId: roomPlayerId, roomId: code };
     }
+    function requestRoomResume() {
+      if (!roomPlayerId || !savedRoomId) return;
+      if (!socket.connected) { socket.connect(); return; }
+      socket.emit("room:resume", { playerId: roomPlayerId, roomId: savedRoomId });
+    }
+    socket.on("connect", () => {
+      if (savedRoomId) socket.emit("room:resume", { playerId: roomPlayerId, roomId: savedRoomId });
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") requestRoomResume();
+    });
+    window.addEventListener("pageshow", requestRoomResume);
+    window.addEventListener("online", requestRoomResume);
     const SUIT_FILE = { Denari: "d", Coppe: "c", Spade: "s", Bastoni: "b" };
     const el = (id) => document.getElementById(id);
     const FIST_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v4"></path><path d="M11 10V5a2 2 0 0 1 4 0v5"></path><path d="M15 10V7a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-2a2 2 0 0 1 4 0"></path></svg>`;
@@ -940,7 +927,7 @@
     el("pick31Btn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openAuth("31"); };
     el("pickScommessaBtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openAuth("scommessa"); };
     el("backGamesBtn").onclick = () => { clearEndVisuals(); location.href = location.pathname; };
-    el("leaveLobbyBtn").onclick = () => { clearEndVisuals(); localStorage.removeItem("cardRoomSession"); roomResumeToken = null; socket.emit("room:leave"); };
+    el("leaveLobbyBtn").onclick = () => { clearEndVisuals(); localStorage.removeItem("cardRoomSession"); savedRoomId = null; roomPlayerId = makePlayerId(); socket.auth = { ...(socket.auth || {}), playerId: roomPlayerId, roomId: null }; socket.emit("room:leave"); };
     socket.on("room:left", () => showGamePicker());
 
     el("openCreateBtn").onclick = () => { el("createPanel").style.display = "flex"; el("joinPanel").style.display = "none"; };
@@ -951,16 +938,17 @@
     el("confirmCreateBtn").onclick = () => {
       clearEndVisuals();
       localStorage.removeItem("cardRoomSession");
-      roomResumeToken = null;
-      socket.auth = { ...(socket.auth || {}), resumeToken: null };
+      savedRoomId = null;
+      roomPlayerId = makePlayerId();
+      socket.auth = { ...(socket.auth || {}), playerId: roomPlayerId, roomId: null };
       const ladderMode = el("ladderModeSel").value;
       socket.emit("room:create", {
-        name: el("nameInput").value, resumeToken: ensureRoomResumeToken(), game: selectedGame, lives: el("createLives").value,
+        name: el("nameInput").value, playerId: roomPlayerId, resumeToken: roomPlayerId, game: selectedGame, lives: el("createLives").value,
         botCount: el("createBots").value, timerEnabled: el("createTimerEnabled").checked, turnTimer: el("createTimerSec").value,
         scommessaSettings: { specialCard: el("specialCardSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) }
       });
     };
-    el("confirmJoinBtn").onclick = () => { clearEndVisuals(); socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value, resumeToken: ensureRoomResumeToken() }); };
+    el("confirmJoinBtn").onclick = () => { clearEndVisuals(); socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value, playerId: roomPlayerId, resumeToken: roomPlayerId }); };
 
     el("editLobbyBtn").onclick = () => {
       if (!state) return;
@@ -1115,6 +1103,7 @@
     }
 
     socket.on("error:msg", (m) => alert(m));
+    socket.on("room:resume_failed", ({ message }) => { console.warn(message || "Riconnessione non riuscita."); });
     socket.on("timer:tick", ({ active, seconds }) => {
       el("timerChip").style.display = active ? "inline-block" : "none";
       el("timerChip").textContent = `${seconds} sec`;
@@ -1122,11 +1111,7 @@
 
     socket.on("room:state", (s) => {
       state = s;
-      if (roomResumeToken) {
-        localStorage.setItem("cardRoomSession", JSON.stringify({
-          token: roomResumeToken, code: s.code, game: s.game, name: el("nameInput").value
-        }));
-      }
+      if (roomPlayerId) saveRoomSession(s.code, s.game, el("nameInput").value);
       const isHost = s.hostId === s.yourId;
       el("appTitle").textContent = s.game === "scommessa" ? "Scommessa" : "31";
       el("gamePicker").style.display = "none";
@@ -1161,13 +1146,12 @@
           const pIsHost = p.id === s.hostId;
           const canTransfer = isHost && !pIsHost && !p.isBot;
           return `
-            <div class="p-card ${pIsHost ? "host-card" : ""} ${p.lives <= 0 ? "eliminated" : ""}">
+            <div class="p-card ${pIsHost ? "host-card" : ""}">
               ${playerNameHtml(p, s.hostId)}
               <div class="mini-badges">
                 ${pIsHost ? `<span class="mini-badge host">${CROWN_ICON} Host</span>` : ""}
                 <span class="mini-badge ${p.isBot ? "bot" : ""}">${p.isBot ? `${BOT_ICON} Bot` : "Giocatore"}</span>
                 <span class="mini-badge">♥ ${p.lives}</span>
-                ${p.lives <= 0 ? `<span class="mini-badge eliminated-badge">ELIMINATO</span>` : ""}
               </div>
               ${canTransfer ? `<button type="button" class="transfer-btn" onclick="transferHost('${p.id}')">Assegna host</button>` : ""}
             </div>
@@ -1192,19 +1176,7 @@
       el("mainShell").classList.toggle("my-turn-glow", Boolean(isMyTurn));
       el("turnBanner").classList.toggle("my-turn", Boolean(isMyTurn));
       el("turnBanner").textContent = s.phase === "playing" && cur ? (cur.id === s.yourId ? "Tocca a te" : `Turno di ${cur.name}`) : (s.lastEvent || "");
-      const myPlayerForReady = s.players.find((p) => p.id === s.yourId);
-      const isAliveForReady = Boolean(myPlayerForReady && myPlayerForReady.lives > 0);
-      const readyIds = s.roundReadyIds || [];
-      const alreadyReady = readyIds.includes(s.yourId);
-      const readyCount = Number(s.roundReadyCount || 0);
-      const aliveCount = Number(s.roundAliveCount || s.players.filter((p) => p.lives > 0).length);
-      const secondsLeft = Math.max(0, Number(s.nextHandRemaining || 0));
-      const nextBtn = el("nextRoundBtn");
-      nextBtn.style.display = s.phase === "round_over" && isAliveForReady ? "flex" : "none";
-      nextBtn.disabled = alreadyReady;
-      nextBtn.textContent = alreadyReady
-        ? `✓ Confermato · ${readyCount}/${aliveCount} pronti · ${secondsLeft}s`
-        : `Prossima mano · ${readyCount}/${aliveCount} pronti · ${secondsLeft}s`;
+      el("nextRoundBtn").style.display = isHost && s.phase === "round_over" ? "flex" : "none";
 
       if (s.lastSoundCue === "knock") {
         playSound("knock", () => { playTone(150, 0.09, "square", 0); playTone(125, 0.12, "square", 0.14); });
@@ -1270,8 +1242,7 @@
           badges.push(`<span class="mini-badge">Prese ${p.tricks || 0}</span>`);
           badges.push(`<span class="mini-badge">Scommessa ${p.bid ?? "-"}</span>`);
         }
-        if (p.lives <= 0) badges.push(`<span class="mini-badge eliminated-badge">ELIMINATO</span>`);
-        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""} ${p.lives <= 0 ? "eliminated" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div></div>`;
+        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div></div>`;
       }).join("");
 
       const isFinished = s.phase === "finished" && Boolean(s.winnerId);
