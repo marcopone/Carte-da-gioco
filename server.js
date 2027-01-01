@@ -106,11 +106,64 @@ function clearRoomTimers(room) {
     clearTimeout(room.botTimeout);
     room.botTimeout = null;
   }
+  if (room.roundReadyInterval) {
+    clearInterval(room.roundReadyInterval);
+    room.roundReadyInterval = null;
+  }
+  room.roundReadyDeadline = null;
+  room.roundReadyIds = [];
   room.turnRemaining = 0;
 }
 
 function activePlayers(room) {
   return room.players.filter((p) => p.lives > 0);
+}
+
+function roundReadyCount(room) {
+  return activePlayers(room).filter((p) => p.isBot || (room.roundReadyIds || []).includes(p.id)).length;
+}
+
+function advanceRoundIfReady(room) {
+  if (!room || room.phase !== "round_over") return false;
+  const alive = activePlayers(room);
+  if (!alive.length) return false;
+  const allReady = alive.every((p) => p.isBot || (room.roundReadyIds || []).includes(p.id));
+  if (!allReady) return false;
+  if (room.roundReadyInterval) {
+    clearInterval(room.roundReadyInterval);
+    room.roundReadyInterval = null;
+  }
+  room.roundReadyDeadline = null;
+  if (room.game === "scommessa") startHandScommessa(room);
+  else startHand31(room);
+  return true;
+}
+
+function beginRoundReady(room) {
+  if (room.roundReadyInterval) clearInterval(room.roundReadyInterval);
+  room.roundReadyIds = activePlayers(room).filter((p) => p.isBot).map((p) => p.id);
+  room.roundReadyDeadline = Date.now() + 20000;
+
+  // I bot sono considerati automaticamente pronti: non possono bloccare la partita.
+  if (advanceRoundIfReady(room)) return;
+
+  room.roundReadyInterval = setInterval(() => {
+    if (!room || room.phase !== "round_over") {
+      if (room?.roundReadyInterval) clearInterval(room.roundReadyInterval);
+      if (room) room.roundReadyInterval = null;
+      return;
+    }
+    if (Date.now() >= room.roundReadyDeadline) {
+      if (room.roundReadyInterval) clearInterval(room.roundReadyInterval);
+      room.roundReadyInterval = null;
+      room.roundReadyDeadline = null;
+      if (room.game === "scommessa") startHandScommessa(room);
+      else startHand31(room);
+      return;
+    }
+    broadcastRoom(room);
+  }, 1000);
+  broadcastRoom(room);
 }
 
 function pickBotNames(count, usedNames = new Set()) {
@@ -216,6 +269,10 @@ function publicRoomState(room) {
     hostId: room.hostId,
     previousHostName: room.previousHostName || null,
     phase: room.phase,
+    roundReadyCount: room.phase === "round_over" ? roundReadyCount(room) : 0,
+    roundReadyRequired: room.phase === "round_over" ? activePlayers(room).length : 0,
+    roundReadyRemaining: room.phase === "round_over" && room.roundReadyDeadline
+      ? Math.max(0, Math.ceil((room.roundReadyDeadline - Date.now()) / 1000)) : 0,
     handNumber: room.handNumber,
     turnCountInHand: room.turnCountInHand,
     livesSetting: room.livesSetting,
@@ -285,6 +342,7 @@ function broadcastRoom(room) {
 
     const lostMap = room.lastLostByPlayer || {};
     state.yourLostLives = lostMap[p.id] || 0;
+    state.yourReady = (room.roundReadyIds || []).includes(p.id) || p.isBot;
 
     const pendSpec = room.pendingSpecial && room.pendingSpecial.playerId === p.id ? room.pendingSpecial : null;
     io.to(p.id).emit("room:state", {
@@ -488,7 +546,8 @@ function resolveThirtyOne31(room, winners) {
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
   room.lastEvent = `${names} ${verb}.`;
   room.lastSoundCue = "round_end";
-  broadcastRoom(room);
+  if (room.phase === "round_over") beginRoundReady(room);
+  if (room.phase !== "round_over") broadcastRoom(room);
 }
 
 function resolveKnock31(room) {
@@ -504,7 +563,8 @@ function resolveKnock31(room) {
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
   room.lastEvent = `Fine mano · Perde una vita ${losers.map((l) => l.name).join(", ")}.`;
   room.lastSoundCue = "round_end";
-  broadcastRoom(room);
+  if (room.phase === "round_over") beginRoundReady(room);
+  if (room.phase !== "round_over") broadcastRoom(room);
 }
 
 function advanceTurn31(room) {
@@ -767,7 +827,8 @@ function playCardScommessa(room, playerId, index, mode = "max") {
     room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
     room.lastEvent = "Fine mano";
     room.lastSoundCue = "round_end";
-    broadcastRoom(room);
+    if (room.phase === "round_over") beginRoundReady(room);
+    if (room.phase !== "round_over") broadcastRoom(room);
   }
 }
 
@@ -802,7 +863,8 @@ function submitHeadChoice(room, playerId, choice) {
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
   room.lastEvent = `Carta più alta: ${highest.name}`;
   room.lastSoundCue = "reveal_end";
-  broadcastRoom(room);
+  if (room.phase === "round_over") beginRoundReady(room);
+  if (room.phase !== "round_over") broadcastRoom(room);
 }
 
 function botEstimateBid(room, bot) {
@@ -966,6 +1028,9 @@ io.on("connection", (socket) => {
       turnRemaining: 0,
       timerInterval: null,
       botTimeout: null,
+      roundReadyInterval: null,
+      roundReadyDeadline: null,
+      roundReadyIds: [],
       lastLoserIds: [],
       lastLostByPlayer: {},
       lastTrickWinnerId: null,
@@ -1107,9 +1172,12 @@ io.on("connection", (socket) => {
 
   socket.on("game:next_round", () => {
     const room = rooms.get(socket.data.roomCode);
-    if (!room || room.hostId !== socket.id || room.phase !== "round_over") return;
-    if (room.game === "scommessa") startHandScommessa(room);
-    else startHand31(room);
+    if (!room || room.phase !== "round_over") return;
+    const player = room.players.find((p) => p.id === socket.id);
+    if (!player || player.isBot || player.lives <= 0) return;
+    room.roundReadyIds = room.roundReadyIds || [];
+    if (!room.roundReadyIds.includes(player.id)) room.roundReadyIds.push(player.id);
+    if (!advanceRoundIfReady(room)) broadcastRoom(room);
   });
 
   socket.on("game:new_lobby", ({ name } = {}) => {
