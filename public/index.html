@@ -571,6 +571,9 @@
     let currentScreen = "picker";
     let state = null;
     let lastToastId = "";
+    let lastThirtyOneSoundId = "";
+    let lastThirtyOneLossHandledId = "";
+    let thirtyOneMusicActive = false;
     let lastCall31Key = "";
     let call31DismissedKey = "";
     let lastTurnKey = "";
@@ -608,6 +611,7 @@
       stopLoopSound("thirtyOneLoop");
       stopLoopSound("gameOverLoop");
       stopLoopSound("victoryLoop");
+      thirtyOneMusicActive = false;
     }
 
     function playSound(name, fallbackFn) {
@@ -621,6 +625,7 @@
       stopAllEndLoops();
       const a = sounds[name];
       if (!a) return;
+      if (name === "thirtyOneLoop") thirtyOneMusicActive = true;
       a.currentTime = 0;
       a.play().catch(() => {});
     }
@@ -954,6 +959,19 @@
       stopLoopSound("thirtyOneLoop");
       call31DismissedKey = lastCall31Key;
       el("call31Overlay").classList.remove("show");
+
+      const ev = state?.thirtyOneEvent;
+      const lostBecauseOf31 = Boolean(
+        ev &&
+        ev.id !== lastThirtyOneLossHandledId &&
+        !ev.winnerIds.includes(state.yourId) &&
+        (state.yourLostLives || 0) > 0
+      );
+      if (lostBecauseOf31) {
+        lastThirtyOneLossHandledId = ev.id;
+        triggerLifeFlash();
+      }
+
       if (pendingEndOverlay) {
         const p = pendingEndOverlay; pendingEndOverlay = null;
         showFinalEndOverlay(p.iWon, p.winnerName);
@@ -1110,7 +1128,8 @@
         const centerX = feltRect.left + feltRect.width / 2;
         cards.forEach((img) => {
           const r = img.getBoundingClientRect();
-          img.style.setProperty("--collect-x", `${centerX - (r.left + r.width / 2)}px`);
+          const dx = centerX - (r.left + r.width / 2);
+          img.style.setProperty("--collect-x", `${dx}px`);
           img.parentElement.classList.add("anim-trick-collect");
         });
       } else if (s.lastSoundCue === "reveal_end") {
@@ -1124,7 +1143,15 @@
         const rk = `${s.handNumber}-end`;
         if (rk !== lastRoundSoundKey) {
           lastRoundSoundKey = rk;
-          if ((s.yourLostLives || 0) > 0) triggerLifeFlash();
+          const hasPending31Loss = Boolean(
+            s.thirtyOneEvent &&
+            s.thirtyOneEvent.id !== lastThirtyOneLossHandledId &&
+            !s.thirtyOneEvent.winnerIds.includes(s.yourId) &&
+            (s.yourLostLives || 0) > 0
+          );
+          if ((s.yourLostLives || 0) > 0 && !hasPending31Loss) {
+            triggerLifeFlash();
+          }
         }
       }
 
@@ -1167,16 +1194,22 @@
         const showCall31 = s.phase === "playing" && score === 31 && callKey !== call31DismissedKey;
         if (showCall31 && callKey !== lastCall31Key) {
           lastCall31Key = callKey;
-          startLoopSound("thirtyOneLoop");
+          if (!thirtyOneMusicActive) startLoopSound("thirtyOneLoop");
         }
         el("call31Overlay").classList.toggle("show", showCall31);
         el("endFrom31Btn").style.display = isHost ? "inline-flex" : "none";
 
         if (s.thirtyOneEvent && s.thirtyOneEvent.id !== lastToastId) {
           lastToastId = s.thirtyOneEvent.id;
+          const iWon31 = s.thirtyOneEvent.winnerIds.includes(s.yourId);
           const t = el("toast31");
-          t.className = `toast-31 ${s.thirtyOneEvent.winnerIds.includes(s.yourId) ? "gold" : "red"} visible`;
+          t.className = `toast-31 ${iWon31 ? "gold" : "red"} visible`;
           setTimeout(() => t.classList.remove("visible"), 2200);
+
+          if (s.thirtyOneEvent.id !== lastThirtyOneSoundId) {
+            lastThirtyOneSoundId = s.thirtyOneEvent.id;
+            startLoopSound("thirtyOneLoop");
+          }
         }
 
         const act = s.lastAction31;
