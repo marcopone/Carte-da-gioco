@@ -38,10 +38,11 @@
     button {
       border: 0; border-radius: 12px; padding: 12px 16px; font-size: 15px; font-weight: 700;
       cursor: pointer; background: linear-gradient(180deg, #f6cf70, #dfa52f); color: #13211b;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     }
     button.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     button.danger { background: linear-gradient(180deg, #e55b5b, var(--danger)); color: #fff; }
-    button.icon-btn { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+    button.icon-btn { width: 44px; height: 44px; padding: 0; }
     button:disabled, button.barred { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
 
     .picker-grid {
@@ -60,18 +61,22 @@
     .game-cover-sub { font-size: 13px; color: var(--muted); }
 
     .panel { background: var(--surface-2); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
+    .panel.loser { border-color: rgba(224,82,82,0.85); background: rgba(224,82,82,0.14); }
     .field-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 3px 0; }
     .muted { color: var(--muted); font-size: 13px; }
     .lobby-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
     .qr-wrap { background: #fff; padding: 8px; border-radius: 14px; display: inline-flex; }
-    .grid-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+    .grid-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
     .p-card {
       background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 14px; padding: 11px 12px;
       display: flex; flex-direction: column; gap: 6px;
     }
     .p-card.active { border-color: var(--gold); background: rgba(242,196,90,0.14); }
-    .mini-badges { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-    .mini-badge { background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 999px; }
+    .p-card.knocker { border-color: #f59e0b; box-shadow: inset 0 0 0 1px rgba(245,158,11,0.35); }
+    .mini-badges { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
+    .mini-badge { background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .mini-badge.knock { background: rgba(245,158,11,0.22); color: #fde68a; font-weight: 700; }
+    .mini-badge.loss { background: rgba(224,82,82,0.25); color: #fecaca; font-weight: 700; }
 
     .my-hud {
       display: grid; grid-template-columns: repeat(3, minmax(90px, 1fr)); gap: 10px;
@@ -161,6 +166,7 @@
       <h1 id="appTitle">Giochi di carte</h1>
       <div class="row">
         <button id="backGamesBtn" class="ghost" style="display:none">Giochi</button>
+        <button id="leaveLobbyBtn" class="ghost" style="display:none">Esci</button>
         <button id="endGameBtn" class="danger" style="display:none">Termina partita</button>
       </div>
     </div>
@@ -256,7 +262,14 @@
         <div class="felt">
           <div><div class="muted">Mazzo</div><div id="deck31" class="cards"></div></div>
           <div><div class="muted">Scarti</div><div id="discard31" class="cards"></div></div>
-          <button id="knock31Btn">Bussa</button>
+          <button id="knock31Btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 11V6a2 2 0 0 1 4 0v4"></path>
+              <path d="M11 10V5a2 2 0 0 1 4 0v5"></path>
+              <path d="M15 10V7a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-2a2 2 0 0 1 4 0"></path>
+            </svg>
+            <span>Bussa</span>
+          </button>
         </div>
         <div><div class="muted">Le tue carte</div><div id="hand31" class="cards"></div></div>
         <div id="drawn31Wrap" style="display:none"><div class="muted">Pescata</div><div id="drawn31" class="cards"></div></div>
@@ -303,6 +316,7 @@
     const socket = io();
     const SUIT_FILE = { Denari: "d", Coppe: "c", Spade: "s", Bastoni: "b" };
     const el = (id) => document.getElementById(id);
+    const FIST_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v4"></path><path d="M11 10V5a2 2 0 0 1 4 0v5"></path><path d="M15 10V7a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-2a2 2 0 0 1 4 0"></path></svg>`;
 
     let selectedGame = "31";
     let state = null;
@@ -390,6 +404,20 @@
       el("appTitle").textContent = selectedGame === "scommessa" ? "Scommessa" : "31";
     }
 
+    function showGamePicker() {
+      state = null;
+      el("appTitle").textContent = "Giochi di carte";
+      el("gamePicker").style.display = "grid";
+      el("authScreen").style.display = "none";
+      el("lobbyScreen").style.display = "none";
+      el("gameScreen").style.display = "none";
+      el("backGamesBtn").style.display = "none";
+      el("leaveLobbyBtn").style.display = "none";
+      el("endGameBtn").style.display = "none";
+      el("endOverlay").classList.remove("show");
+      el("call31Overlay").classList.remove("show");
+    }
+
     function openAuth(game) {
       selectedGame = game;
       el("appTitle").textContent = game === "scommessa" ? "Scommessa" : "31";
@@ -397,6 +425,7 @@
       el("authScreen").style.display = "flex";
       el("authActions").style.display = "flex";
       el("backGamesBtn").style.display = "inline-block";
+      el("leaveLobbyBtn").style.display = "none";
       el("createLives").value = game === "scommessa" ? 2 : 3;
       el("createBots").setAttribute("max", game === "scommessa" ? 5 : 7);
       el("scommessaCreateOpts").style.display = game === "scommessa" ? "flex" : "none";
@@ -407,6 +436,9 @@
     el("pick31Btn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openAuth("31"); };
     el("pickScommessaBtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openAuth("scommessa"); };
     el("backGamesBtn").onclick = () => { location.href = location.pathname; };
+    el("leaveLobbyBtn").onclick = () => socket.emit("room:leave");
+    socket.on("room:left", () => showGamePicker());
+
     el("openCreateBtn").onclick = () => { el("createPanel").style.display = "flex"; el("joinPanel").style.display = "none"; };
     el("openJoinBtn").onclick = () => { el("joinPanel").style.display = "flex"; el("createPanel").style.display = "none"; };
     el("createTimerEnabled").onchange = () => { el("createTimerWrap").style.display = el("createTimerEnabled").checked ? "flex" : "none"; };
@@ -506,7 +538,8 @@
       el("gamePicker").style.display = "none";
       el("authScreen").style.display = "none";
       el("backGamesBtn").style.display = "none";
-      el("endGameBtn").style.display = s.phase !== "lobby" ? "inline-block" : "none";
+      el("leaveLobbyBtn").style.display = s.phase === "lobby" ? "inline-flex" : "none";
+      el("endGameBtn").style.display = s.phase !== "lobby" ? "inline-flex" : "none";
 
       if (s.phase === "lobby") {
         el("lobbyScreen").style.display = "flex";
@@ -514,7 +547,7 @@
         el("lobbyCode").textContent = s.code;
         renderQrSvg(`${location.origin}?game=${s.game}&room=${s.code}`);
         el("editLobbyBtn").style.display = isHost ? "inline-flex" : "none";
-        el("startBtn").style.display = isHost ? "block" : "none";
+        el("startBtn").style.display = isHost ? "flex" : "none";
         const parts = [`${s.livesSetting} vite`, `${s.botCountSetting} bot`];
         if (s.timerEnabled) parts.push(`${s.turnTimerSetting} sec`);
         if (s.game === "scommessa" && s.scommessaSettings) {
@@ -540,7 +573,7 @@
       const cur = s.players[s.turnIndex];
       const isMyTurn = cur && cur.id === s.yourId;
       el("turnBanner").textContent = s.phase === "playing" && cur ? (isMyTurn ? "Tocca a te" : `Turno di ${cur.name}`) : (s.lastEvent || "");
-      el("nextRoundBtn").style.display = isHost && s.phase === "round_over" ? "block" : "none";
+      el("nextRoundBtn").style.display = isHost && s.phase === "round_over" ? "flex" : "none";
 
       const isFinished = s.phase === "finished" && Boolean(s.winnerId);
       el("endOverlay").classList.toggle("show", isFinished);
@@ -549,7 +582,7 @@
         el("endBanner").textContent = iWon ? "Hai vinto" : `${s.winnerName || "Un giocatore"} ha vinto`;
         el("endBanner").className = `end-banner ${iWon ? "win" : "lose"}`;
       }
-      el("winNewBtn").style.display = isHost ? "inline-block" : "none";
+      el("winNewBtn").style.display = isHost ? "inline-flex" : "none";
 
       if (s.lastSoundCue === "knock") {
         playSound("knock", () => { playTone(150, 0.09, "square", 0); playTone(125, 0.12, "square", 0.14); });
@@ -591,12 +624,14 @@
 
       el("gamePlayers").innerHTML = s.players.map((p, idx) => {
         const active = idx === s.turnIndex && ["playing", "bidding"].includes(s.phase);
+        const knocked = s.game === "31" && s.knockerId === p.id;
         const badges = [`<span class="mini-badge">♥ ${p.lives}</span>`];
+        if (knocked) badges.push(`<span class="mini-badge knock">${FIST_ICON} Ha bussato</span>`);
         if (s.game === "scommessa") {
           badges.push(`<span class="mini-badge">Prese ${p.tricks || 0}</span>`);
           badges.push(`<span class="mini-badge">Scommessa ${p.bid ?? "-"}</span>`);
         }
-        return `<div class="p-card ${active ? "active" : ""}"><strong>${p.name}${p.isBot ? " · bot" : ""}</strong><div class="mini-badges">${badges.join("")}</div></div>`;
+        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""}"><strong>${p.name}${p.isBot ? " · bot" : ""}</strong><div class="mini-badges">${badges.join("")}</div></div>`;
       }).join("");
 
       if (s.game === "31") {
@@ -605,7 +640,7 @@
         const score = calc31(s.yourHand);
         el("hudPrimary").textContent = `${score} pt`;
         el("call31Overlay").classList.toggle("show", s.phase === "playing" && score === 31);
-        el("endFrom31Btn").style.display = isHost ? "inline-block" : "none";
+        el("endFrom31Btn").style.display = isHost ? "inline-flex" : "none";
         if (s.thirtyOneEvent && s.thirtyOneEvent.id !== lastToastId) {
           lastToastId = s.thirtyOneEvent.id;
           const t = el("toast31");
@@ -619,7 +654,7 @@
         el("hand31").innerHTML = (s.yourHand || []).map((c, i) => cardHtml(c, isMyTurn && hasDrawn ? `onclick="socket.emit('turn:discard',{index:${i}})"` : "", false)).join("");
         el("drawn31Wrap").style.display = hasDrawn ? "block" : "none";
         if (hasDrawn) el("drawn31").innerHTML = cardHtml(s.drawnCard, `onclick="socket.emit('turn:discard',{index:'drawn'})"`, false);
-        el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel"><strong>${r.name}</strong> — ${r.score} pt — ♥ ${r.lives}<div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
+        el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel ${r.lostLife ? "loser" : ""}"><div class="row" style="justify-content:space-between"><strong>${r.name} — ${r.score} pt — ♥ ${r.lives}</strong>${r.lostLife ? `<span class="mini-badge loss">-1 vita</span>` : ""}</div><div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
       } else {
         el("table31").style.display = "none";
         el("tableScommessa").style.display = "flex";
@@ -659,7 +694,7 @@
         }
 
         const sum = s.scommessaSummary;
-        el("summaryBox").innerHTML = sum ? sum.rows.map((r) => `<div class="panel"><strong>${r.name}</strong> — ♥ ${r.lives}${r.lost ? ` · -${r.lost} vita` : ""}${r.card ? `<div class="cards">${cardHtml(r.card)}</div>` : ""}</div>`).join("") : "";
+        el("summaryBox").innerHTML = sum ? sum.rows.map((r) => `<div class="panel ${r.lost ? "loser" : ""}"><div class="row" style="justify-content:space-between"><strong>${r.name} — ♥ ${r.lives}</strong>${r.lost ? `<span class="mini-badge loss">-${r.lost} vita</span>` : ""}</div>${r.card ? `<div class="cards">${cardHtml(r.card)}</div>` : ""}</div>`).join("") : "";
       }
     });
   </script>
