@@ -642,7 +642,7 @@ function publicRoomState(room) {
     }
   }
   const showAll31 = room.game === "31" && (room.phase === "round_over" || room.phase === "finished");
-  const headRevealed = room.game === "scommessa" && room.cardsPerHand === 1 && (room.phase === "round_over" || room.phase === "finished");
+  const headRevealed = room.game === "scommessa" && room.cardsPerHand === 1 && (room.phase === "round_over" || room.phase === "finished" || Boolean(room.headRevealedFlag));
 
   const targetIdx = room.game === "uomo_nero" && room.phase === "playing"
     ? nextActiveUomoNeroIndex(room, room.turnIndex)
@@ -1076,6 +1076,7 @@ function startHandScommessa(room) {
 
   room.handNumber += 1;
   room.scommessaSummary = null;
+  room.headRevealedFlag = false;
   room.lastLostByPlayer = {};
   room.lastTrickWinnerId = null;
   room.trickPlays = [];
@@ -1083,7 +1084,7 @@ function startHandScommessa(room) {
   room.pendingSpecial = null;
   room.lastSoundCue = "deal";
 
-  const initialN = alive.length;
+  const initialN = Math.max(alive.length, room.initialPlayersCount || alive.length);
   const ladderMode = normalizeLadderMode(room.scommessaSettings.ladderMode, room.scommessaSettings.ladderBounce);
   if (!room.cardsPerHand) {
     room.cardsPerHand = initialN;
@@ -1296,11 +1297,15 @@ function submitHeadChoice(room, playerId, choice) {
   }
   room.lastLostByPlayer = lostMap;
   room.scommessaSummary = { mode: "head", rows };
-  room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
+  room.headRevealedFlag = true;
   room.lastEvent = `Carta più alta: ${highest.name}`;
   room.lastSoundCue = "reveal_end";
-  if (room.phase === "round_over") beginRoundReady(room);
-  if (room.phase !== "round_over") broadcastRoom(room);
+  broadcastRoom(room);
+  room.botTimeout = setTimeout(() => {
+    room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
+    if (room.phase === "round_over") beginRoundReady(room);
+    if (room.phase !== "round_over") broadcastRoom(room);
+  }, 1600);
 }
 
 function botEstimateBid(room, bot) {
@@ -1624,6 +1629,7 @@ io.on("connection", (socket) => {
     room.starterIndex31 = 0;
     room.uomoNeroStarterIndex = null;
     room.cardsPerHand = null;
+    room.initialPlayersCount = room.players.length;
     room.dealerIndex = 0;
     room.uomoNeroWinnerId = null;
     for (const p of room.players) { p.lives = room.livesSetting; p.isOut = false; }
