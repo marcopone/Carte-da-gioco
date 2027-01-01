@@ -253,6 +253,7 @@ function publicRoomState(room) {
       id: p.id,
       name: p.name,
       isBot: p.isBot,
+      connected: p.connected !== false,
       lives: p.lives,
       eliminated: p.lives <= 0,
       bid: p.bid,
@@ -304,12 +305,16 @@ function startTurnTimer(room) {
   const activePhase = room.game === "31"
     ? room.phase === "playing"
     : ["bidding", "playing", "head_decision"].includes(room.phase);
-  if (!activePhase || !room.timerEnabled || room.turnTimerSetting <= 0) {
+  const currentPlayer = room.players[room.turnIndex];
+  const disconnectedTurn = Boolean(currentPlayer && !currentPlayer.isBot && currentPlayer.connected === false);
+  if (!activePhase || ((!room.timerEnabled || room.turnTimerSetting <= 0) && !disconnectedTurn)) {
     room.turnRemaining = 0;
     io.to(room.code).emit("timer:tick", { active: false, seconds: 0 });
     return;
   }
-  let remaining = room.turnTimerSetting;
+  let remaining = disconnectedTurn && (!room.timerEnabled || room.turnTimerSetting <= 0)
+    ? 30
+    : room.turnTimerSetting;
   room.turnRemaining = remaining;
   io.to(room.code).emit("timer:tick", { active: true, seconds: remaining });
   room.timerInterval = setInterval(() => {
@@ -327,7 +332,7 @@ function startTurnTimer(room) {
 function handleTimeout(room) {
   if (room.game === "31") {
     const current = room.players[room.turnIndex];
-    if (!current || current.isBot || room.phase !== "playing") return;
+    if (!current || (current.isBot && current.connected !== false) || room.phase !== "playing") return;
     if (room.pendingDraw && room.pendingDraw.playerId === current.id) {
       room.discard.push(room.pendingDraw.card);
       room.pendingDraw = null;
@@ -338,7 +343,7 @@ function handleTimeout(room) {
     return;
   }
   const current = room.players[room.turnIndex];
-  if (!current || current.isBot) return;
+  if (!current || (current.isBot && current.connected !== false)) return;
   if (room.phase === "bidding") submitBidScommessa(room, current.id, 0);
   else if (room.phase === "playing") {
     const idx = room.pendingSpecial && room.pendingSpecial.playerId === current.id ? room.pendingSpecial.index : 0;
@@ -347,7 +352,7 @@ function handleTimeout(room) {
   } else if (room.phase === "head_decision") submitHeadChoice(room, current.id, "no");
 }
 
-function removePlayerFromRoom(socket) {
+function removePlayerFromRoom(socket, permanent = false) {
   const code = socket.data.roomCode;
   if (!code) return;
   const room = rooms.get(code);
@@ -355,6 +360,17 @@ function removePlayerFromRoom(socket) {
   socket.data.roomCode = null;
   if (!room) return;
 
+  const departing = room.players.find((p) => p.id === socket.id);
+  if (!permanent && departing && !departing.isBot) {
+    departing.connected = false;
+    departing.disconnectedAt = Date.now();
+    // Keep the player and the live game in memory so the same browser can resume.
+    broadcastRoom(room);
+    if (room.players[room.turnIndex]?.id === socket.id && room.phase !== "lobby" && room.phase !== "round_over" && room.phase !== "finished") {
+      startTurnTimer(room);
+    }
+    return;
+  }
   room.players = room.players.filter((p) => p.id !== socket.id);
   const humans = room.players.filter((p) => !p.isBot);
   if (humans.length === 0) {
@@ -867,7 +883,25 @@ function scheduleBotHeadDecisions(room) {
 }
 
 io.on("connection", (socket) => {
-  socket.on("room:create", ({ name, game = "31", lives, botCount = 0, timerEnabled = false, turnTimer = 30, scommessaSettings = {} }) => {
+  const resumeToken = socket.handshake.auth?.resumeToken;
+  if (resumeToken) {
+    for (const room of rooms.values()) {
+      const player = room.players.find((p) => !p.isBot && p.resumeToken === resumeToken);
+      if (!player) continue;
+      const previousId = player.id;
+      player.id = socket.id;
+      player.connected = true;
+      player.disconnectedAt = null;
+      if (room.hostId === previousId) room.hostId = socket.id;
+      socket.join(room.code);
+      socket.data.roomCode = room.code;
+      broadcastRoom(room);
+      break;
+    }
+  }
+
+  socket.on("room:create", ({ name, resumeToken, game = "31", lives, botCount = 0, timerEnabled = false, turnTimer = 30, scommessaSettings = {} }) => {
+    if (socket.data.roomCode) removePlayerFromRoom(socket, true);
     const cleanGame = game === "scommessa" ? "scommessa" : "31";
     const defaultLives = cleanGame === "scommessa" ? 2 : 3;
     const code = makeCode();
@@ -915,6 +949,8 @@ io.on("connection", (socket) => {
         id: socket.id,
         name: cleanName,
         isBot: false,
+        resumeToken: resumeToken || null,
+        connected: true,
         lives: Math.max(1, Math.min(10, Number(lives) || defaultLives)),
         hand: [], bid: null, tricks: 0, headChoice: null
       }],
@@ -932,7 +968,7 @@ io.on("connection", (socket) => {
     broadcastRoom(room);
   });
 
-  socket.on("room:join", ({ code, name }) => {
+  socket.on("room:join", ({ code, name, resumeToken }) => {
     const cleanCode = (code || "").trim().toUpperCase();
     const cleanName = (name || "Giocatore").trim().slice(0, 16);
     let room = rooms.get(cleanCode);
@@ -949,6 +985,7 @@ io.on("connection", (socket) => {
     }
 
     if (!room) return socket.emit("error:msg", "Codice stanza non valido.");
+    if (socket.data.roomCode && socket.data.roomCode !== room.code) removePlayerFromRoom(socket, true);
     if (room.phase !== "lobby") return socket.emit("error:msg", "La partita è già iniziata.");
     const humans = room.players.filter((p) => !p.isBot);
     if (humans.length >= maxPlayersForGame(room.game)) return socket.emit("error:msg", "La lobby è piena.");
@@ -957,7 +994,8 @@ io.on("connection", (socket) => {
     room.players = [...humans, {
       id: socket.id,
       name: cleanName,
-      isBot: false, lives: room.livesSetting, hand: [], bid: null, tricks: 0, headChoice: null
+      isBot: false, resumeToken: resumeToken || null, connected: true,
+      lives: room.livesSetting, hand: [], bid: null, tricks: 0, headChoice: null
     }];
     syncBotsToCapacity(room, nextBots);
 
@@ -972,7 +1010,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("room:leave", () => {
-    removePlayerFromRoom(socket);
+    removePlayerFromRoom(socket, true);
     socket.emit("room:left");
   });
 
@@ -1033,7 +1071,10 @@ io.on("connection", (socket) => {
   socket.on("game:new_lobby", ({ name } = {}) => {
     const oldCode = socket.data.roomCode;
     const room = oldCode ? rooms.get(oldCode) : null;
-    const clickerName = (name || room?.players.find((p) => p.id === socket.id)?.name || "Giocatore").trim().slice(0, 16);
+    const currentPlayer = room?.players.find((p) => p.id === socket.id);
+    const clickerName = (name || currentPlayer?.name || "Giocatore").trim().slice(0, 16);
+    const resumeToken = currentPlayer?.resumeToken || socket.handshake.auth?.resumeToken || null;
+    if (currentPlayer) currentPlayer.resumeToken = null;
 
     if (!room) {
       return socket.emit("error:msg", "Stanza non trovata.");
@@ -1084,6 +1125,8 @@ io.on("connection", (socket) => {
           id: socket.id,
           name: clickerName,
           isBot: false,
+          resumeToken,
+          connected: true,
           lives: room.livesSetting,
           hand: [], bid: null, tricks: 0, headChoice: null
         }],
@@ -1110,7 +1153,8 @@ io.on("connection", (socket) => {
         targetRoom.players = [...humans, {
           id: socket.id,
           name: clickerName,
-          isBot: false, lives: targetRoom.livesSetting, hand: [], bid: null, tricks: 0, headChoice: null
+          isBot: false, resumeToken, connected: true,
+          lives: targetRoom.livesSetting, hand: [], bid: null, tricks: 0, headChoice: null
         }];
         syncBotsToCapacity(targetRoom, nextBots);
       }
