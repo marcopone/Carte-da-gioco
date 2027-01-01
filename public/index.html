@@ -390,7 +390,7 @@
     </div>
 
     <div id="authScreen" class="stack" style="display:none">
-      <input id="nameInput" type="text" placeholder="Il tuo nome" maxlength="16" value="Giocatore" />
+      <input id="nameInput" type="text" placeholder="Inserisci il tuo nome" maxlength="16" value="" required />
       <div id="authActions" class="row">
         <button id="openCreateBtn" style="flex:1">Crea partita</button>
         <button id="openJoinBtn" class="ghost" style="flex:1">Unisciti</button>
@@ -948,12 +948,20 @@
     el("leaveLobbyBtn").onclick = () => { clearEndVisuals(); localStorage.removeItem("cardRoomSession"); savedRoomId = null; roomPlayerId = makePlayerId(); socket.auth = { ...(socket.auth || {}), playerId: roomPlayerId, roomId: null }; socket.emit("room:leave"); };
     socket.on("room:left", () => showGamePicker());
 
-    el("openCreateBtn").onclick = () => { el("createPanel").style.display = "flex"; el("joinPanel").style.display = "none"; };
-    el("openJoinBtn").onclick = () => { el("joinPanel").style.display = "flex"; el("createPanel").style.display = "none"; };
+    const syncNameActions = () => {
+      const hasName = Boolean(el("nameInput").value.trim());
+      el("confirmCreateBtn").disabled = !hasName;
+      el("confirmJoinBtn").disabled = !hasName;
+    };
+    el("nameInput").addEventListener("input", syncNameActions);
+    syncNameActions();
+    el("openCreateBtn").onclick = () => { el("createPanel").style.display = "flex"; el("joinPanel").style.display = "none"; syncNameActions(); };
+    el("openJoinBtn").onclick = () => { el("joinPanel").style.display = "flex"; el("createPanel").style.display = "none"; syncNameActions(); };
     el("createTimerEnabled").onchange = () => { el("createTimerWrap").style.display = el("createTimerEnabled").checked ? "block" : "none"; };
     el("editTimerEnabled").onchange = () => { el("editTimerWrap").style.display = el("editTimerEnabled").checked ? "block" : "none"; };
 
     el("confirmCreateBtn").onclick = () => {
+      if (!el("nameInput").value.trim()) return;
       clearEndVisuals();
       localStorage.removeItem("cardRoomSession");
       savedRoomId = null;
@@ -966,7 +974,7 @@
         scommessaSettings: { specialCard: el("specialCardSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) }
       });
     };
-    el("confirmJoinBtn").onclick = () => { clearEndVisuals(); socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value, playerId: roomPlayerId, resumeToken: roomPlayerId }); };
+    el("confirmJoinBtn").onclick = () => { if (!el("nameInput").value.trim()) return; clearEndVisuals(); socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value, playerId: roomPlayerId, resumeToken: roomPlayerId }); };
 
     el("editLobbyBtn").onclick = () => {
       if (!state) return;
@@ -1165,6 +1173,8 @@
         renderQrSvg(`${location.origin}?game=${s.game}&room=${s.code}`);
         el("editLobbyBtn").style.display = isHost ? "inline-flex" : "none";
         el("startBtn").style.display = isHost ? "flex" : "none";
+        el("startBtn").disabled = s.players.length < 2;
+        el("startBtn").textContent = s.players.length < 2 ? "Servono almeno 2 giocatori" : "Avvia partita";
         const parts = [`${s.livesSetting} vite`, `${s.botCountSetting} bot`];
         if (s.timerEnabled) parts.push(`${s.turnTimerSetting} sec`);
         if (s.game === "scommessa" && s.scommessaSettings) {
