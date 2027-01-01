@@ -1195,13 +1195,14 @@ function playCardScommessa(room, playerId, index, mode = "max") {
   const card = current.hand[index];
   if (!card) return;
 
-  if (isSpecialCard(card, room.scommessaSettings.specialCard) && !current.isBot && !room.pendingSpecial) {
+  const isJolly = isSpecialCard(card, room.scommessaSettings.specialCard);
+  if (isJolly && !current.isBot && !room.pendingSpecial) {
     room.pendingSpecial = { playerId, index, card };
     return broadcastRoom(room);
   }
 
   current.hand.splice(index, 1);
-  room.trickPlays.push({ playerId, playerName: current.name, card, mode });
+  room.trickPlays.push({ playerId, playerName: current.name, card, mode, isJolly });
   room.lastSoundCue = "play_card";
 
   const aliveCount = activePlayers(room).length;
