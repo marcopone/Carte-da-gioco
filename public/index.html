@@ -43,9 +43,94 @@
       border-radius: 12px; padding: 11px 13px; font-size: 15px;
     }
     select option { background: #0e261d; color: var(--text); }
-    .input-unit { position: relative; display: inline-flex; align-items: center; width: 100%; }
-    .input-unit input { width: 100%; padding-right: 52px; }
-    .unit-lbl { position: absolute; right: 14px; color: rgba(244,247,245,0.35); font-size: 14px; pointer-events: none; }
+
+    .stepper {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .stepper:focus-within {
+      border-color: rgba(242,196,90,0.75);
+      box-shadow: 0 0 0 3px rgba(242,196,90,0.16);
+    }
+    .stepper.wide { width: 100%; }
+    .stepper input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      height: 100%;
+      width: 66px;
+      padding: 0 8px 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+    .stepper.wide input[type="number"] {
+      flex: 1;
+      width: auto;
+      text-align: left;
+      padding-left: 14px;
+    }
+    .stepper input[type="number"]::-webkit-outer-spin-button,
+    .stepper input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .stepper-unit {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding-right: 10px;
+      user-select: none;
+    }
+    .stepper-arrows {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      border-left: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+    }
+    .stepper-btn {
+      flex: 1;
+      width: 34px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 10px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .stepper-btn + .stepper-btn {
+      border-top: 1px solid var(--border);
+    }
+    .stepper-btn:hover:not(:disabled) {
+      background: rgba(242,196,90,0.22);
+      color: var(--gold);
+    }
+    .stepper-btn:active:not(:disabled) {
+      background: rgba(242,196,90,0.34);
+    }
+    .stepper-btn:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+      text-decoration: none;
+    }
+
     button {
       border: 0; border-radius: 12px; padding: 12px 16px; font-size: 15px; font-weight: 700;
       cursor: pointer; background: linear-gradient(180deg, #f6cf70, #dfa52f); color: #13211b;
@@ -255,11 +340,36 @@
         <strong>Impostazioni</strong>
         <button id="closeSettingsBtn" class="ghost" style="padding:7px 11px">✕</button>
       </div>
-      <div class="field-row"><span class="muted">Vite</span><input id="editLives" type="number" min="1" max="10" style="width:92px" /></div>
-      <div class="field-row"><span class="muted">Bot</span><input id="editBots" type="number" min="0" max="7" style="width:92px" /></div>
+      <div class="field-row">
+        <span class="muted">Vite</span>
+        <div class="stepper" data-stepper-for="editLives">
+          <input id="editLives" type="number" min="1" max="10" step="1" />
+          <div class="stepper-arrows">
+            <button type="button" class="stepper-btn" data-dir="1" aria-label="Aumenta vite">▲</button>
+            <button type="button" class="stepper-btn" data-dir="-1" aria-label="Diminuisci vite">▼</button>
+          </div>
+        </div>
+      </div>
+      <div class="field-row">
+        <span class="muted">Bot</span>
+        <div class="stepper" data-stepper-for="editBots">
+          <input id="editBots" type="number" min="0" max="7" step="1" />
+          <div class="stepper-arrows">
+            <button type="button" class="stepper-btn" data-dir="1" aria-label="Aumenta bot">▲</button>
+            <button type="button" class="stepper-btn" data-dir="-1" aria-label="Diminuisci bot">▼</button>
+          </div>
+        </div>
+      </div>
       <div class="field-row"><span class="muted">Timer turno</span><input id="editTimerEnabled" type="checkbox" /></div>
-      <div id="editTimerWrap" class="input-unit" style="display:none">
-        <input id="editTimerSec" type="number" min="5" max="180" /><span class="unit-lbl">sec</span>
+      <div id="editTimerWrap" style="display:none">
+        <div class="stepper wide" data-stepper-for="editTimerSec">
+          <input id="editTimerSec" type="number" min="5" max="180" step="5" />
+          <span class="stepper-unit">sec</span>
+          <div class="stepper-arrows">
+            <button type="button" class="stepper-btn" data-dir="5" aria-label="Aumenta timer">▲</button>
+            <button type="button" class="stepper-btn" data-dir="-5" aria-label="Diminuisci timer">▼</button>
+          </div>
+        </div>
       </div>
       <div id="editScommessaOpts" class="stack" style="display:none">
         <div class="field-row">
@@ -315,11 +425,36 @@
       </div>
 
       <div id="createPanel" class="panel stack" style="display:none">
-        <div class="field-row"><span class="muted">Vite</span><input id="createLives" type="number" min="1" max="10" style="width:92px" /></div>
-        <div class="field-row"><span class="muted">Bot</span><input id="createBots" type="number" min="0" max="7" value="0" style="width:92px" /></div>
+        <div class="field-row">
+          <span class="muted">Vite</span>
+          <div class="stepper" data-stepper-for="createLives">
+            <input id="createLives" type="number" min="1" max="10" step="1" />
+            <div class="stepper-arrows">
+              <button type="button" class="stepper-btn" data-dir="1" aria-label="Aumenta vite">▲</button>
+              <button type="button" class="stepper-btn" data-dir="-1" aria-label="Diminuisci vite">▼</button>
+            </div>
+          </div>
+        </div>
+        <div class="field-row">
+          <span class="muted">Bot</span>
+          <div class="stepper" data-stepper-for="createBots">
+            <input id="createBots" type="number" min="0" max="7" value="0" step="1" />
+            <div class="stepper-arrows">
+              <button type="button" class="stepper-btn" data-dir="1" aria-label="Aumenta bot">▲</button>
+              <button type="button" class="stepper-btn" data-dir="-1" aria-label="Diminuisci bot">▼</button>
+            </div>
+          </div>
+        </div>
         <div class="field-row"><span class="muted">Timer turno</span><input id="createTimerEnabled" type="checkbox" /></div>
-        <div id="createTimerWrap" class="input-unit" style="display:none">
-          <input id="createTimerSec" type="number" min="5" max="180" value="30" /><span class="unit-lbl">sec</span>
+        <div id="createTimerWrap" style="display:none">
+          <div class="stepper wide" data-stepper-for="createTimerSec">
+            <input id="createTimerSec" type="number" min="5" max="180" value="30" step="5" />
+            <span class="stepper-unit">sec</span>
+            <div class="stepper-arrows">
+              <button type="button" class="stepper-btn" data-dir="5" aria-label="Aumenta timer">▲</button>
+              <button type="button" class="stepper-btn" data-dir="-5" aria-label="Diminuisci timer">▼</button>
+            </div>
+          </div>
         </div>
         <div id="scommessaCreateOpts" class="stack" style="display:none">
           <div class="field-row">
@@ -446,6 +581,46 @@
     function playerNameHtml(p) {
       return `<span class="p-name">${p.isBot ? BOT_ICON : ""}<span>${p.name}</span></span>`;
     }
+
+    function syncStepper(input) {
+      const wrap = input.closest(".stepper");
+      if (!wrap) return;
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const val = Number(input.value);
+      const upBtn = wrap.querySelector('.stepper-btn[data-dir="1"], .stepper-btn[data-dir="5"]');
+      const downBtn = wrap.querySelector('.stepper-btn[data-dir="-1"], .stepper-btn[data-dir="-5"]');
+      if (upBtn && Number.isFinite(max)) upBtn.disabled = Number.isFinite(val) && val >= max;
+      if (downBtn && Number.isFinite(min)) downBtn.disabled = Number.isFinite(val) && val <= min;
+    }
+
+    document.querySelectorAll(".stepper").forEach((wrap) => {
+      const input = el(wrap.dataset.stepperFor);
+      if (!input) return;
+      wrap.querySelectorAll(".stepper-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const dir = Number(btn.dataset.dir) || 1;
+          const min = Number.isFinite(Number(input.min)) ? Number(input.min) : -Infinity;
+          const max = Number.isFinite(Number(input.max)) ? Number(input.max) : Infinity;
+          const current = Number.isFinite(Number(input.value)) && input.value !== "" ? Number(input.value) : (Number.isFinite(min) ? min : 0);
+          const next = Math.max(min, Math.min(max, current + dir));
+          input.value = String(next);
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          syncStepper(input);
+        });
+      });
+      input.addEventListener("input", () => syncStepper(input));
+      input.addEventListener("change", () => {
+        const min = Number.isFinite(Number(input.min)) ? Number(input.min) : -Infinity;
+        const max = Number.isFinite(Number(input.max)) ? Number(input.max) : Infinity;
+        if (input.value !== "") {
+          const clamped = Math.max(min, Math.min(max, Math.round(Number(input.value) || min)));
+          input.value = String(clamped);
+        }
+        syncStepper(input);
+      });
+      syncStepper(input);
+    });
 
     let selectedGame = "31";
     let currentScreen = "picker";
@@ -893,6 +1068,9 @@
       el("createLives").value = game === "scommessa" ? 2 : 3;
       el("createBots").value = 0;
       el("createBots").setAttribute("max", game === "scommessa" ? 5 : 7);
+      syncStepper(el("createLives"));
+      syncStepper(el("createBots"));
+      syncStepper(el("createTimerSec"));
       el("scommessaCreateOpts").style.display = game === "scommessa" ? "flex" : "none";
     }
 
@@ -906,8 +1084,8 @@
 
     el("openCreateBtn").onclick = () => { el("createPanel").style.display = "flex"; el("joinPanel").style.display = "none"; };
     el("openJoinBtn").onclick = () => { el("joinPanel").style.display = "flex"; el("createPanel").style.display = "none"; };
-    el("createTimerEnabled").onchange = () => { el("createTimerWrap").style.display = el("createTimerEnabled").checked ? "flex" : "none"; };
-    el("editTimerEnabled").onchange = () => { el("editTimerWrap").style.display = el("editTimerEnabled").checked ? "flex" : "none"; };
+    el("createTimerEnabled").onchange = () => { el("createTimerWrap").style.display = el("createTimerEnabled").checked ? "block" : "none"; };
+    el("editTimerEnabled").onchange = () => { el("editTimerWrap").style.display = el("editTimerEnabled").checked ? "block" : "none"; };
 
     el("confirmCreateBtn").onclick = () => {
       clearEndVisuals();
@@ -919,7 +1097,7 @@
           specialCard: el("specialCardSel").value,
           ladderMode,
           ladderBounce: ladderMode === "bounce",
-          leaderFollowsTrick: el("leaderFollowsChk").checked
+          leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked)
         }
       });
     };
@@ -929,9 +1107,13 @@
       if (!state) return;
       el("editLives").value = state.livesSetting;
       el("editBots").value = state.botCountSetting;
+      el("editBots").setAttribute("max", state.game === "scommessa" ? 5 : 7);
       el("editTimerEnabled").checked = state.timerEnabled;
       el("editTimerSec").value = state.turnTimerSetting;
-      el("editTimerWrap").style.display = state.timerEnabled ? "flex" : "none";
+      syncStepper(el("editLives"));
+      syncStepper(el("editBots"));
+      syncStepper(el("editTimerSec"));
+      el("editTimerWrap").style.display = state.timerEnabled ? "block" : "none";
       el("editScommessaOpts").style.display = state.game === "scommessa" ? "flex" : "none";
       if (state.scommessaSettings) {
         el("editSpecialSel").value = state.scommessaSettings.specialCard === "asso" ? "asso" : "re";
@@ -950,7 +1132,7 @@
           specialCard: el("editSpecialSel").value,
           ladderMode,
           ladderBounce: ladderMode === "bounce",
-          leaderFollowsTrick: el("editLeaderChk").checked
+          leaderFollowsTrick: Boolean(el("editLeaderChk").checked)
         }
       });
       el("settingsModal").classList.remove("show");
