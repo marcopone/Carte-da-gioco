@@ -1808,10 +1808,14 @@
           lastUnLostLifeEventId = lostLifeEv.id;
           if (lostLifeEv.loserId === s.yourId) {
             triggerLifeFlash();
-            showToastBanner("Hai perso 1 vita", "red", 1250);
+            showToastBanner("Hai perso 1 vita", "red", 1350);
           } else {
-            showToastBanner(`${lostLifeEv.loserName} ha perso 1 vita`, "red", 1100);
+            showToastBanner(`${lostLifeEv.loserName} ha perso 1 vita`, "red", 1250);
           }
+        } else if (s.uomoNeroLivesMode && ["round_over", "finished"].includes(s.phase) && (s.yourLostLives || 0) > 0 && lastRoundSoundKey !== `${s.handNumber}-un-lost`) {
+          lastRoundSoundKey = `${s.handNumber}-un-lost`;
+          triggerLifeFlash();
+          showToastBanner("Hai perso 1 vita", "red", 1350);
         }
 
         renderUomoNeroBoard(s, prevState);
