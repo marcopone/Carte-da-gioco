@@ -352,8 +352,10 @@ function checkUomoNeroHandEnd(room) {
       room.lastSoundCue = "round_end";
       const alive = activePlayers(room);
       if (alive.length <= 1) {
+        const winner = alive[0] || null;
+        room.uomoNeroWinnerId = winner ? winner.id : null;
         room.phase = "finished";
-        room.lastEvent = alive[0] ? `Vince ${alive[0].name}.` : "Partita terminata.";
+        room.lastEvent = winner ? `Vince ${winner.name}.` : "Partita terminata.";
         broadcastRoom(room);
       } else {
         room.phase = "round_over";
@@ -380,6 +382,23 @@ function checkUomoNeroHandEnd(room) {
     }
     room.uomoNeroLoserId = last ? last.id : null;
     clearRoomTimers(room);
+    if (room.uomoNeroLivesMode) {
+      const alive = activePlayers(room);
+      if (alive.length <= 1) {
+        const winner = alive[0] || null;
+        room.uomoNeroWinnerId = winner ? winner.id : null;
+        room.phase = "finished";
+        room.lastEvent = winner ? `Vince ${winner.name}.` : "Partita terminata.";
+        room.lastSoundCue = "round_end";
+        broadcastRoom(room);
+        return true;
+      }
+      room.phase = "round_over";
+      room.lastEvent = last ? `${last.name} resta con l'Asso di Bastoni.` : "Fine mano.";
+      room.lastSoundCue = "round_end";
+      beginRoundReady(room);
+      return true;
+    }
     room.phase = "finished";
     room.lastEvent = last ? `${last.name} resta con l'Asso di Bastoni.` : "Partita terminata.";
     room.lastSoundCue = "round_end";
@@ -409,8 +428,10 @@ function startHandUomoNero(room) {
   clearRoomTimers(room);
   const alive = activePlayers(room);
   if (room.uomoNeroLivesMode && alive.length <= 1) {
+    const winner = alive[0] || null;
+    room.uomoNeroWinnerId = winner ? winner.id : null;
     room.phase = "finished";
-    room.lastEvent = alive[0] ? `Vince ${alive[0].name}.` : "Partita terminata.";
+    room.lastEvent = winner ? `Vince ${winner.name}.` : "Partita terminata.";
     broadcastRoom(room);
     return;
   }
@@ -421,6 +442,7 @@ function startHandUomoNero(room) {
   room.lastLostByPlayer = {};
   room.uomoNeroRankings = [];
   room.uomoNeroLoserId = null;
+  room.uomoNeroWinnerId = null;
   room.uomoNeroExitEvent = null;
   room.uomoNeroLostLifeEvent = null;
   room.uomoNeroLastDraw = null;
@@ -589,6 +611,8 @@ function publicRoomState(room) {
     if (room.game === "uomo_nero" && !room.uomoNeroLivesMode) {
       const firstId = room.uomoNeroRankings?.[0];
       winner = room.players.find((p) => p.id === firstId) || null;
+    } else if (room.game === "uomo_nero" && room.uomoNeroLivesMode && room.uomoNeroWinnerId) {
+      winner = room.players.find((p) => p.id === room.uomoNeroWinnerId && p.lives > 0) || (alive.length === 1 ? alive[0] : null);
     } else if (alive.length === 1) {
       winner = alive[0];
     }
@@ -622,6 +646,7 @@ function publicRoomState(room) {
     uomoNeroTargetCardCount: targetPlayer ? targetPlayer.hand.length : 0,
     uomoNeroRankings: room.uomoNeroRankings || [],
     uomoNeroLoserId: room.uomoNeroLoserId || null,
+    uomoNeroWinnerId: room.uomoNeroWinnerId || null,
     uomoNeroExitEvent: room.uomoNeroExitEvent || null,
     uomoNeroLostLifeEvent: room.uomoNeroLostLifeEvent || null,
     uomoNeroLastDraw: room.uomoNeroLastDraw || null,
@@ -1410,6 +1435,7 @@ io.on("connection", (socket) => {
       uomoNeroSubPhase: "draw",
       uomoNeroRankings: [],
       uomoNeroLoserId: null,
+      uomoNeroWinnerId: null,
       uomoNeroExitEvent: null,
       uomoNeroLostLifeEvent: null,
       uomoNeroLastDraw: null,
@@ -1565,6 +1591,7 @@ io.on("connection", (socket) => {
     room.starterIndex31 = 0;
     room.cardsPerHand = null;
     room.dealerIndex = 0;
+    room.uomoNeroWinnerId = null;
     for (const p of room.players) { p.lives = room.livesSetting; p.isOut = false; }
     room.players = shuffle(room.players);
     if (room.game === "scommessa") startHandScommessa(room);
@@ -1619,6 +1646,7 @@ io.on("connection", (socket) => {
         uomoNeroSubPhase: "draw",
         uomoNeroRankings: [],
         uomoNeroLoserId: null,
+        uomoNeroWinnerId: null,
         uomoNeroExitEvent: null,
         uomoNeroLostLifeEvent: null,
         uomoNeroLastDraw: null,
