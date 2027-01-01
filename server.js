@@ -75,6 +75,7 @@ function bestSuitPotential31(cards) {
 }
 
 const rooms = new Map();
+const lobbyRelinks = new Map(); // `${game}:${oldCode}` -> { code, previousHostName, expiresAt }
 
 function makeCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -120,8 +121,7 @@ function pickBotNames(count, usedNames = new Set()) {
       out.push(available[i]);
       usedNames.add(available[i]);
     } else {
-      const fallback = `Automa ${i + 1}`;
-      out.push(fallback);
+      out.push(`Automa ${i + 1}`);
     }
   }
   return out;
@@ -214,6 +214,7 @@ function publicRoomState(room) {
     code: room.code,
     game: room.game,
     hostId: room.hostId,
+    previousHostName: room.previousHostName || null,
     phase: room.phase,
     handNumber: room.handNumber,
     turnCountInHand: room.turnCountInHand,
@@ -871,10 +872,12 @@ io.on("connection", (socket) => {
     const defaultLives = cleanGame === "scommessa" ? 2 : 3;
     const code = makeCode();
     const ladderMode = normalizeLadderMode(scommessaSettings.ladderMode, scommessaSettings.ladderBounce);
+    const cleanName = (name || "Giocatore 1").trim().slice(0, 16);
     const room = {
       code,
       game: cleanGame,
       hostId: socket.id,
+      previousHostName: cleanName,
       phase: "lobby",
       handNumber: 0,
       starterIndex31: 0,
@@ -910,7 +913,7 @@ io.on("connection", (socket) => {
       },
       players: [{
         id: socket.id,
-        name: (name || "Giocatore 1").trim().slice(0, 16),
+        name: cleanName,
         isBot: false,
         lives: Math.max(1, Math.min(10, Number(lives) || defaultLives)),
         hand: [], bid: null, tricks: 0, headChoice: null
@@ -930,7 +933,21 @@ io.on("connection", (socket) => {
   });
 
   socket.on("room:join", ({ code, name }) => {
-    const room = rooms.get((code || "").trim().toUpperCase());
+    const cleanCode = (code || "").trim().toUpperCase();
+    const cleanName = (name || "Giocatore").trim().slice(0, 16);
+    let room = rooms.get(cleanCode);
+
+    // Se la stanza precedente è stata chiusa ma esiste un relink di lobby, riaggancia lì
+    if (!room) {
+      for (const [k, rel] of lobbyRelinks.entries()) {
+        if (rel.expiresAt < Date.now()) { lobbyRelinks.delete(k); continue; }
+        if (k.endsWith(`:${cleanCode}`) && rooms.has(rel.code)) {
+          room = rooms.get(rel.code);
+          break;
+        }
+      }
+    }
+
     if (!room) return socket.emit("error:msg", "Codice stanza non valido.");
     if (room.phase !== "lobby") return socket.emit("error:msg", "La partita è già iniziata.");
     const humans = room.players.filter((p) => !p.isBot);
@@ -939,10 +956,16 @@ io.on("connection", (socket) => {
     const nextBots = Math.min(botsCount, maxPlayersForGame(room.game) - humans.length - 1);
     room.players = [...humans, {
       id: socket.id,
-      name: (name || "Giocatore").trim().slice(0, 16),
+      name: cleanName,
       isBot: false, lives: room.livesSetting, hand: [], bid: null, tricks: 0, headChoice: null
     }];
     syncBotsToCapacity(room, nextBots);
+
+    // Se chi si unisce era l'host precedente, riprende l'host in automatico
+    if (room.previousHostName && cleanName.toLowerCase() === room.previousHostName.toLowerCase()) {
+      room.hostId = socket.id;
+    }
+
     socket.join(room.code);
     socket.data.roomCode = room.code;
     broadcastRoom(room);
@@ -955,6 +978,16 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     removePlayerFromRoom(socket);
+  });
+
+  socket.on("room:transfer_host", ({ targetId }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.phase !== "lobby" || room.hostId !== socket.id) return;
+    const target = room.players.find((p) => p.id === targetId && !p.isBot);
+    if (!target) return;
+    room.hostId = target.id;
+    room.previousHostName = target.name;
+    broadcastRoom(room);
   });
 
   socket.on("room:settings", ({ lives, botCount, timerEnabled, turnTimer, scommessaSettings }) => {
@@ -995,6 +1028,101 @@ io.on("connection", (socket) => {
     if (!room || room.hostId !== socket.id || room.phase !== "round_over") return;
     if (room.game === "scommessa") startHandScommessa(room);
     else startHand31(room);
+  });
+
+  socket.on("game:new_lobby", ({ name } = {}) => {
+    const oldCode = socket.data.roomCode;
+    const room = oldCode ? rooms.get(oldCode) : null;
+    const clickerName = (name || room?.players.find((p) => p.id === socket.id)?.name || "Giocatore").trim().slice(0, 16);
+
+    if (!room) {
+      return socket.emit("error:msg", "Stanza non trovata.");
+    }
+
+    const relinkKey = `${room.game}:${room.code}`;
+    const existingRelink = lobbyRelinks.get(relinkKey);
+    let targetRoom = existingRelink && existingRelink.expiresAt > Date.now() ? rooms.get(existingRelink.code) : null;
+
+    if (!targetRoom) {
+      const prevHost = room.players.find((p) => p.id === room.hostId);
+      const prevHostName = prevHost?.name || room.previousHostName || null;
+      const newCode = makeCode();
+      const newRoom = {
+        code: newCode,
+        game: room.game,
+        hostId: socket.id,
+        previousHostName: prevHostName,
+        phase: "lobby",
+        handNumber: 0,
+        starterIndex31: 0,
+        turnCountInHand: 0,
+        livesSetting: room.livesSetting,
+        botCountSetting: 0,
+        timerEnabled: room.timerEnabled,
+        turnTimerSetting: room.turnTimerSetting,
+        turnRemaining: 0,
+        timerInterval: null,
+        botTimeout: null,
+        lastLoserIds: [],
+        lastLostByPlayer: {},
+        lastTrickWinnerId: null,
+        trickSeq: 0,
+        thirtyOneEvent: null,
+        lastSoundCue: null,
+        lastAction31: null,
+        deck: [],
+        discard: [],
+        cardsPerHand: null,
+        dealerIndex: 0,
+        handLeadIndex: 0,
+        trickLeadIndex: 0,
+        scaleDir: -1,
+        trickPlays: [],
+        trickNumber: 0,
+        scommessaSettings: { ...room.scommessaSettings },
+        players: [{
+          id: socket.id,
+          name: clickerName,
+          isBot: false,
+          lives: room.livesSetting,
+          hand: [], bid: null, tricks: 0, headChoice: null
+        }],
+        turnIndex: 0,
+        knockerId: null,
+        remainingTurnsAfterKnock: null,
+        pendingDraw: null,
+        pendingSpecial: null,
+        lastEvent: "Nuova lobby pronta."
+      };
+      syncBotsToCapacity(newRoom, room.botCountSetting);
+      if (prevHostName && clickerName.toLowerCase() === prevHostName.toLowerCase()) {
+        newRoom.hostId = socket.id;
+      }
+      rooms.set(newCode, newRoom);
+      lobbyRelinks.set(relinkKey, { code: newCode, previousHostName: prevHostName, expiresAt: Date.now() + 10 * 60 * 1000 });
+      targetRoom = newRoom;
+    } else if (targetRoom.phase === "lobby") {
+      const humans = targetRoom.players.filter((p) => !p.isBot);
+      const already = humans.find((h) => h.id === socket.id);
+      if (!already && humans.length < maxPlayersForGame(targetRoom.game)) {
+        const botsCount = targetRoom.players.filter((p) => p.isBot).length;
+        const nextBots = Math.min(botsCount, maxPlayersForGame(targetRoom.game) - humans.length - 1);
+        targetRoom.players = [...humans, {
+          id: socket.id,
+          name: clickerName,
+          isBot: false, lives: targetRoom.livesSetting, hand: [], bid: null, tricks: 0, headChoice: null
+        }];
+        syncBotsToCapacity(targetRoom, nextBots);
+      }
+      if (targetRoom.previousHostName && clickerName.toLowerCase() === targetRoom.previousHostName.toLowerCase()) {
+        targetRoom.hostId = socket.id;
+      }
+    }
+
+    socket.leave(oldCode);
+    socket.join(targetRoom.code);
+    socket.data.roomCode = targetRoom.code;
+    broadcastRoom(targetRoom);
   });
 
   socket.on("game:end", () => {
