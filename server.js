@@ -276,6 +276,7 @@ function publicRoomState(room) {
     handNumber: room.handNumber,
     turnCountInHand: room.turnCountInHand,
     livesSetting: room.livesSetting,
+    noMercy31: Boolean(room.noMercy31),
     botCountSetting: room.botCountSetting,
     timerEnabled: room.timerEnabled,
     turnTimerSetting: room.turnTimerSetting,
@@ -554,14 +555,24 @@ function resolveKnock31(room) {
   clearRoomTimers(room);
   const alive = activePlayers(room);
   const scores = alive.map((p) => ({ p, score: handScore31(p.hand) }));
-  const minScore = Math.min(...scores.map((s) => s.score));
-  const losers = scores.filter((s) => s.score === minScore).map((s) => s.p);
+
+  let losers;
+  if (room.noMercy31) {
+    const maxScore = Math.max(...scores.map((s) => s.score));
+    losers = scores.filter((s) => s.score < maxScore).map((s) => s.p);
+  } else {
+    const minScore = Math.min(...scores.map((s) => s.score));
+    losers = scores.filter((s) => s.score === minScore).map((s) => s.p);
+  }
+
   const lostMap = {};
   for (const l of losers) { l.lives -= 1; lostMap[l.id] = 1; }
   room.lastLoserIds = losers.map((l) => l.id);
   room.lastLostByPlayer = lostMap;
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
-  room.lastEvent = `Fine mano · Perde una vita ${losers.map((l) => l.name).join(", ")}.`;
+  room.lastEvent = losers.length
+    ? `Fine mano · Perde una vita ${losers.map((l) => l.name).join(", ")}.`
+    : "Fine mano · Tutti a pari merito sul punteggio massimo.";
   room.lastSoundCue = "round_end";
   if (room.phase === "round_over") beginRoundReady(room);
   if (room.phase !== "round_over") broadcastRoom(room);
@@ -1005,7 +1016,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("room:create", ({ name, playerId, resumeToken, game = "31", lives, botCount = 0, timerEnabled = false, turnTimer = 30, scommessaSettings = {} }) => {
+  socket.on("room:create", ({ name, playerId, resumeToken, game = "31", lives, noMercy31 = false, botCount = 0, timerEnabled = false, turnTimer = 30, scommessaSettings = {} }) => {
     if (socket.data.roomCode) removePlayerFromRoom(socket, true);
     const cleanGame = game === "scommessa" ? "scommessa" : "31";
     const defaultLives = cleanGame === "scommessa" ? 2 : 3;
@@ -1023,6 +1034,7 @@ io.on("connection", (socket) => {
       starterIndex31: 0,
       turnCountInHand: 0,
       livesSetting: Math.max(1, Math.min(10, Number(lives) || defaultLives)),
+      noMercy31: cleanGame === "31" ? Boolean(noMercy31) : false,
       botCountSetting: 0,
       timerEnabled: Boolean(timerEnabled),
       turnTimerSetting: Math.max(5, Math.min(180, Number(turnTimer) || 30)),
@@ -1139,10 +1151,13 @@ io.on("connection", (socket) => {
     broadcastRoom(room);
   });
 
-  socket.on("room:settings", ({ lives, botCount, timerEnabled, turnTimer, scommessaSettings }) => {
+  socket.on("room:settings", ({ lives, noMercy31, botCount, timerEnabled, turnTimer, scommessaSettings }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.id || room.phase !== "lobby") return;
     room.livesSetting = Math.max(1, Math.min(10, Number(lives) || room.livesSetting));
+    if (room.game === "31" && typeof noMercy31 === "boolean") {
+      room.noMercy31 = noMercy31;
+    }
     room.timerEnabled = Boolean(timerEnabled);
     room.turnTimerSetting = Math.max(5, Math.min(180, Number(turnTimer) || 30));
     if (scommessaSettings && room.game === "scommessa") {
@@ -1195,6 +1210,7 @@ io.on("connection", (socket) => {
     if (!room) {
       return socket.emit("error:msg", "Stanza non trovata.");
     }
+    clearRoomTimers(room);
 
     const relinkKey = `${room.game}:${room.code}`;
     const existingRelink = lobbyRelinks.get(relinkKey);
@@ -1214,6 +1230,7 @@ io.on("connection", (socket) => {
         starterIndex31: 0,
         turnCountInHand: 0,
         livesSetting: room.livesSetting,
+        noMercy31: Boolean(room.noMercy31),
         botCountSetting: 0,
         timerEnabled: room.timerEnabled,
         turnTimerSetting: room.turnTimerSetting,
