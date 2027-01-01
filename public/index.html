@@ -3,621 +3,283 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>31 Napoletano</title>
-  <link rel="manifest" href="/manifest.json" />
-<meta name="theme-color" content="#102a22" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="31" />
-<link rel="apple-touch-icon" href="/carte/bg.jpg" />
+  <title>Hub Carte Napoletane</title>
   <style>
     :root {
-      --bg-1: #102a22;
-      --bg-2: #071410;
-      --surface: rgba(16, 39, 31, 0.86);
-      --surface-2: rgba(255, 255, 255, 0.06);
-      --border: rgba(255, 255, 255, 0.12);
-      --gold: #f2c45a;
-      --danger: #e05252;
-      --text: #f4f7f5;
-      --muted: #9db0a7;
+      --bg-1: #102a22; --bg-2: #071410; --surface: rgba(16, 39, 31, 0.88);
+      --surface-2: rgba(255,255,255,0.06); --border: rgba(255,255,255,0.12);
+      --gold: #f2c45a; --danger: #e05252; --text: #f4f7f5; --muted: #9db0a7;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: "Inter", system-ui, -apple-system, sans-serif;
-      color: var(--text);
-      background: radial-gradient(circle at 50% 18%, #184535, var(--bg-1) 45%, var(--bg-2) 100%);
-      padding: 18px;
-    }
-    .shell {
-      max-width: 920px;
-      margin: 0 auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 22px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-      backdrop-filter: blur(12px);
-    }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    body { margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, sans-serif; color: var(--text);
+      background: radial-gradient(circle at 50% 18%, #184535, var(--bg-1) 45%, var(--bg-2) 100%); padding: 18px; }
+    .shell { max-width: 940px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 24px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 22px; }
     .stack { display: flex; flex-direction: column; gap: 12px; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    input[type="text"], input[type="number"] {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 15px;
-      outline: none;
-    }
-    input:focus { border-color: var(--gold); }
-    .input-unit {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      width: 100%;
-    }
+    input, select { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px 13px; font-size: 15px; }
+    .input-unit { position: relative; display: inline-flex; align-items: center; width: 100%; }
     .input-unit input { width: 100%; padding-right: 52px; }
-    .unit-lbl {
-      position: absolute;
-      right: 14px;
-      color: rgba(244, 247, 245, 0.35);
-      font-size: 14px;
-      pointer-events: none;
-    }
-    button {
-      border: 0;
-      border-radius: 12px;
-      padding: 12px 16px;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      background: var(--gold);
-      color: #13211b;
-      transition: transform 0.14s ease, opacity 0.14s ease;
-    }
-    button:hover:not(:disabled) { transform: translateY(-1px); }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .unit-lbl { position: absolute; right: 14px; color: rgba(244,247,245,0.35); font-size: 14px; pointer-events: none; }
+    button { border: 0; border-radius: 12px; padding: 12px 16px; font-size: 15px; font-weight: 700; cursor: pointer; background: var(--gold); color: #13211b; }
     button.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     button.danger { background: var(--danger); color: #fff; }
-    button.icon-btn {
-      width: 42px; height: 42px; padding: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      border-radius: 12px;
-    }
-    .card-panel {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-    }
-    .field-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 6px 0;
-    }
-    .field-label { color: var(--muted); font-size: 14px; }
-    .switch {
-      position: relative;
-      display: inline-block;
-      width: 50px;
-      height: 28px;
-    }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider {
-      position: absolute; inset: 0;
-      background: rgba(255,255,255,0.18);
-      border-radius: 999px;
-      transition: 0.2s;
-      cursor: pointer;
-    }
-    .slider:before {
-      content: "";
-      position: absolute;
-      width: 22px; height: 22px; left: 3px; top: 3px;
-      background: #fff; border-radius: 50%; transition: 0.2s;
-    }
-    input:checked + .slider { background: var(--gold); }
-    input:checked + .slider:before { transform: translateX(22px); background: #13211b; }
-
-    .lobby-code-box {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-    .code-big {
-      font-size: 32px;
-      font-weight: 900;
-      letter-spacing: 0.14em;
-      color: var(--gold);
-    }
-    .settings-summary {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .player-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-    .player-tile {
-      background: rgba(255,255,255,0.06);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .player-tile.active { border-color: var(--gold); background: rgba(242, 196, 90, 0.14); }
-    .player-tile.knocked { border-color: var(--danger); }
-
-    .hud { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .chip {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .chip.score { background: rgba(46, 160, 118, 0.25); border-color: rgba(86, 211, 164, 0.45); }
-    .chip.timer { background: rgba(217, 119, 6, 0.3); border-color: #f59e0b; }
-
-    .banner {
-      border-radius: 14px;
-      padding: 12px 16px;
-      font-weight: 700;
-      background: var(--surface-2);
-      border-left: 4px solid var(--muted);
-    }
-    .banner.mine { background: rgba(242, 196, 90, 0.15); border-left-color: var(--gold); }
-    .banner.knock { background: rgba(224, 82, 82, 0.2); border-left-color: var(--danger); }
-
-    .felt {
-      background: radial-gradient(circle at 50% 40%, rgba(26, 110, 78, 0.5), rgba(8, 34, 24, 0.85));
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 20px;
-      padding: 18px;
-      display: flex;
-      gap: 24px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-    }
+    button:disabled, button.barred { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
+    .panel { background: var(--surface-2); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
+    .field-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .grid-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .p-card { background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .p-card.active { border-color: var(--gold); background: rgba(242,196,90,0.14); }
+    .felt { background: radial-gradient(circle at 50% 40%, rgba(26,110,78,0.5), rgba(8,34,24,0.85));
+      border: 1px solid var(--border); border-radius: 20px; padding: 18px; display: flex; gap: 20px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
     .cards { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-    .card-img {
-      width: 88px; height: 140px; object-fit: cover; border-radius: 12px;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.45); background: #f7f2e4;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
+    .card-img { width: 86px; height: 136px; object-fit: cover; border-radius: 11px; box-shadow: 0 10px 22px rgba(0,0,0,0.45); background: #f7f2e4; }
     .clickable { cursor: pointer; }
-    .clickable:hover .card-img { transform: translateY(-8px); box-shadow: 0 14px 28px rgba(242,196,90,0.35); }
-
-    .shake { animation: shakeAnim 0.48s ease; }
-    @keyframes shakeAnim {
-      0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-8px); }
-      40% { transform: translateX(8px); }
-      60% { transform: translateX(-6px); }
-      80% { transform: translateX(6px); }
-    }
-
-    .showdown { margin-top: 14px; display: grid; gap: 10px; }
-    .reveal-row {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-    }
-    .reveal-row.loser { border-color: var(--danger); background: rgba(224,82,82,0.15); }
-
-    /* Overlay 31 servito (dissolvenza rapida) */
-    .toast-31 {
-      position: fixed;
-      inset: 0;
-      z-index: 950;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.45s ease;
-    }
+    .clickable:hover .card-img { transform: translateY(-7px); transition: transform 0.14s ease; }
+    .chip { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
+    .overlay { position: fixed; inset: 0; z-index: 950; background: rgba(5,13,10,0.86); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 20px; }
+    .overlay.show { display: flex; }
+    .toast-31 { position: fixed; inset: 0; z-index: 920; display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity 0.45s ease; }
     .toast-31.visible { opacity: 1; }
-    .toast-31-box {
-      padding: 26px 44px;
-      border-radius: 24px;
-      font-size: 38px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
-    }
-    .toast-31.gold .toast-31-box {
-      background: rgba(242, 196, 90, 0.96);
-      color: #1c1300;
-      box-shadow: 0 0 65px rgba(242, 196, 90, 0.95);
-    }
-    .toast-31.red .toast-31-box {
-      background: rgba(224, 82, 82, 0.96);
-      color: #fff;
-      box-shadow: 0 0 65px rgba(224, 82, 82, 0.9);
-    }
-
-    /* Overlay chiama 31 */
-    .overlay-full {
-      position: fixed; inset: 0; z-index: 990;
-      background: rgba(5, 13, 10, 0.84);
-      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-      text-align: center; padding: 20px;
-    }
-    .overlay-full.show { display: flex; }
-    .btn-31-call {
-      font-size: 30px; padding: 22px 42px; border-radius: 20px;
-      box-shadow: 0 0 40px rgba(242, 196, 90, 0.75);
-    }
-    .win-title { font-size: 46px; font-weight: 900; color: var(--gold); text-shadow: 0 0 36px rgba(242,196,90,0.65); }
-
-    /* Modal modifica impostazioni */
-    .modal-backdrop {
-      position: fixed; inset: 0; z-index: 900;
-      background: rgba(0,0,0,0.65);
-      display: none; align-items: center; justify-content: center; padding: 16px;
-    }
-    .modal-backdrop.show { display: flex; }
-    .modal-card { width: 100%; max-width: 420px; background: #102920; border: 1px solid var(--border); border-radius: 20px; padding: 20px; }
+    .toast-31-box { padding: 24px 42px; border-radius: 22px; font-size: 36px; font-weight: 900; }
+    .toast-31.gold .toast-31-box { background: var(--gold); color: #1b1200; box-shadow: 0 0 60px rgba(242,196,90,0.9); }
+    .toast-31.red .toast-31-box { background: var(--danger); color: #fff; box-shadow: 0 0 60px rgba(224,82,82,0.85); }
   </style>
 </head>
 <body>
-  <div id="toast31" class="toast-31">
-    <div class="toast-31-box">31 servito</div>
-  </div>
+  <div id="toast31" class="toast-31"><div class="toast-31-box">31 servito</div></div>
 
-  <div id="call31Overlay" class="overlay-full">
-    <div style="font-size: 24px; font-weight: 800; color: var(--gold);">31 servito</div>
-    <button id="call31Btn" class="btn-31-call">Chiama 31</button>
+  <div id="call31Overlay" class="overlay">
+    <div style="font-size:24px;font-weight:900;color:var(--gold)">31 servito</div>
+    <button id="call31Btn" style="font-size:28px;padding:20px 38px">Chiama 31</button>
     <button id="endFrom31Btn" class="danger" style="display:none">Termina partita</button>
   </div>
 
-  <div id="winOverlay" class="overlay-full">
-    <div class="win-title">Hai vinto</div>
+  <div id="winOverlay" class="overlay">
+    <div style="font-size:44px;font-weight:900;color:var(--gold)">Hai vinto</div>
     <div class="row">
-      <button id="winNewGameBtn" style="display:none">Nuova partita</button>
-      <button id="winLobbyBtn" class="ghost">Torna all'inizio</button>
+      <button id="winNewBtn" style="display:none">Nuova partita</button>
+      <button id="winHomeBtn" class="ghost">Torna ai giochi</button>
     </div>
   </div>
 
-  <div id="settingsModal" class="modal-backdrop">
-    <div class="modal-card stack">
-      <div class="topbar" style="margin-bottom:4px">
-        <strong>Impostazioni lobby</strong>
-        <button id="closeModalBtn" class="ghost" style="padding:7px 11px">✕</button>
-      </div>
-      <div class="field-row">
-        <span class="field-label">Vite</span>
-        <input id="modalLives" type="number" min="1" max="10" style="width:92px" />
-      </div>
-      <div class="field-row">
-        <span class="field-label">Bot</span>
-        <input id="modalBots" type="number" min="0" max="7" style="width:92px" />
-      </div>
-      <div class="field-row">
-        <span class="field-label">Timer turno</span>
-        <label class="switch">
-          <input id="modalTimerEnabled" type="checkbox" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div id="modalTimerSecWrap" class="input-unit">
-        <input id="modalTimerSec" type="number" min="5" max="180" />
-        <span class="unit-lbl">sec</span>
-      </div>
-      <button id="saveModalBtn">Salva</button>
+  <div id="specialModal" class="overlay">
+    <div class="panel stack" style="max-width:340px">
+      <strong>Scegli valore carta speciale</strong>
+      <button id="specialMaxBtn">Massimo assoluto</button>
+      <button id="specialMinBtn" class="ghost">Minimo assoluto</button>
     </div>
   </div>
 
-  <div class="shell" id="shell">
+  <div class="shell">
     <div class="topbar">
-      <h1>31</h1>
-      <button id="topEndBtn" class="danger" style="display:none">Termina partita</button>
+      <h1 id="appTitle">Giochi di carte</h1>
+      <div class="row">
+        <button id="backGamesBtn" class="ghost" style="display:none">Giochi</button>
+        <button id="endGameBtn" class="danger" style="display:none">Termina partita</button>
+      </div>
     </div>
 
-    <!-- SCHERMATA 1: INGRESSO -->
-    <div id="authScreen" class="stack">
-      <input id="nameInput" type="text" placeholder="Il tuo nome" maxlength="16" value="Giocatore" />
+    <!-- 1. SCELTA GIOCO -->
+    <div id="gamePicker" class="stack">
       <div class="row">
+        <button id="pick31Btn" style="flex:1">31</button>
+        <button id="pickScommessaBtn" class="ghost" style="flex:1">Scommessa</button>
+      </div>
+    </div>
+
+    <!-- 2. INGRESSO / NOME -->
+    <div id="authScreen" class="stack" style="display:none">
+      <input id="nameInput" type="text" placeholder="Il tuo nome" maxlength="16" value="Giocatore" />
+      <div id="authActions" class="row">
         <button id="openCreateBtn" style="flex:1">Crea partita</button>
         <button id="openJoinBtn" class="ghost" style="flex:1">Unisciti</button>
       </div>
 
-      <div id="createPanel" class="card-panel stack" style="display:none">
-        <div class="field-row">
-          <span class="field-label">Vite</span>
-          <input id="createLives" type="number" min="1" max="10" value="3" style="width:96px" />
+      <div id="createPanel" class="panel stack" style="display:none">
+        <div class="field-row"><span class="muted">Vite</span><input id="createLives" type="number" min="1" max="10" style="width:92px" /></div>
+        <div class="field-row"><span class="muted">Bot</span><input id="createBots" type="number" min="0" max="7" value="2" style="width:92px" /></div>
+        <div class="field-row"><span class="muted">Timer turno</span><input id="createTimerEnabled" type="checkbox" /></div>
+        <div id="createTimerWrap" class="input-unit" style="display:none">
+          <input id="createTimerSec" type="number" min="5" max="180" value="30" /><span class="unit-lbl">sec</span>
         </div>
-        <div class="field-row">
-          <span class="field-label">Bot</span>
-          <input id="createBots" type="number" min="0" max="7" value="2" style="width:96px" />
-        </div>
-        <div class="field-row">
-          <span class="field-label">Timer turno</span>
-          <label class="switch">
-            <input id="createTimerEnabled" type="checkbox" />
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div id="createTimerSecWrap" class="input-unit" style="display:none">
-          <input id="createTimerSec" type="number" min="5" max="180" value="30" />
-          <span class="unit-lbl">sec</span>
+        <div id="scommessaCreateOpts" class="stack" style="display:none">
+          <div class="field-row">
+            <span class="muted">Carta speciale</span>
+            <select id="specialCardSel">
+              <option value="dieci">10 di Denari</option>
+              <option value="asso">Asso di Denari</option>
+              <option value="re">Re di Denari</option>
+            </select>
+          </div>
+          <div class="field-row"><span class="muted">Scala a fisarmonica</span><input id="ladderBounceChk" type="checkbox" /></div>
+          <div class="field-row"><span class="muted">Chi prende inizia il turno</span><input id="leaderFollowsChk" type="checkbox" /></div>
         </div>
         <button id="confirmCreateBtn">Entra nella sala d'attesa</button>
       </div>
 
-      <div id="joinPanel" class="card-panel stack" style="display:none">
+      <div id="joinPanel" class="panel stack" style="display:none">
         <input id="joinCodeInput" type="text" placeholder="Codice stanza" maxlength="5" style="text-transform:uppercase" />
         <button id="confirmJoinBtn">Entra nella lobby</button>
       </div>
     </div>
 
-    <!-- SCHERMATA 2: SALA D'ATTESA -->
+    <!-- 3. SALA D'ATTESA -->
     <div id="lobbyScreen" class="stack" style="display:none">
-      <div class="card-panel lobby-code-box">
+      <div class="panel row" style="justify-content:space-between">
         <div>
-          <div class="field-label">Codice partita</div>
-          <div id="lobbyCode" class="code-big">-----</div>
-          <div class="settings-summary" style="margin-top:6px">
-            <span id="settingsSummaryText"></span>
-            <button id="editSettingsBtn" class="ghost" title="Modifica impostazioni" style="padding:4px 8px;display:none">✎</button>
-          </div>
+          <div class="muted">Codice partita</div>
+          <div id="lobbyCode" style="font-size:30px;font-weight:900;color:var(--gold);letter-spacing:0.14em">-----</div>
+          <div id="lobbySummary" class="muted"></div>
         </div>
-        <div class="row">
-          <div id="qrBox" class="card-panel" style="padding:8px;background:#fff"></div>
-          <button id="shareBtn" class="ghost icon-btn" title="Condividi">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <circle cx="18" cy="5" r="3"></circle>
-              <circle cx="6" cy="12" r="3"></circle>
-              <circle cx="18" cy="19" r="3"></circle>
-              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-            </svg>
-          </button>
-        </div>
+        <button id="shareBtn" class="ghost">Condividi link</button>
       </div>
-
-      <div id="lobbyPlayers" class="player-list"></div>
-      <button id="startGameBtn" style="display:none">Avvia partita</button>
+      <div id="lobbyPlayers" class="grid-players"></div>
+      <button id="startBtn" style="display:none">Avvia partita</button>
     </div>
 
-    <!-- SCHERMATA 3: TAVOLO DI GIOCO -->
+    <!-- 4. TAVOLO -->
     <div id="gameScreen" class="stack" style="display:none">
-      <div class="hud">
-        <span class="chip score" id="scoreChip">0 pt</span>
-        <span class="chip timer" id="timerChip" style="display:none">0 sec</span>
+      <div class="row">
+        <span class="chip" id="hudPrimary"></span>
+        <span class="chip" id="timerChip" style="display:none">0 sec</span>
         <span class="chip" id="eventChip"></span>
       </div>
+      <div id="turnBanner" class="panel" style="font-weight:700"></div>
+      <div id="gamePlayers" class="grid-players"></div>
 
-      <div id="turnBanner" class="banner"></div>
-      <div id="gamePlayers" class="player-list"></div>
-
-      <div class="felt">
-        <div>
-          <div class="field-label">Mazzo</div>
-          <div id="deckSlot" class="cards"></div>
+      <!-- Tavolo 31 -->
+      <div id="table31" class="stack" style="display:none">
+        <div class="felt">
+          <div><div class="muted">Mazzo</div><div id="deck31" class="cards"></div></div>
+          <div><div class="muted">Scarti</div><div id="discard31" class="cards"></div></div>
+          <button id="knock31Btn">Bussa</button>
         </div>
-        <div>
-          <div class="field-label">Scarti</div>
-          <div id="discardSlot" class="cards"></div>
-        </div>
-        <button id="knockBtn">Bussa</button>
+        <div><div class="muted">Le tue carte</div><div id="hand31" class="cards"></div></div>
+        <div id="drawn31Wrap" style="display:none"><div class="muted">Pescata</div><div id="drawn31" class="cards"></div></div>
       </div>
 
-      <div>
-        <div class="field-label">Le tue carte</div>
-        <div id="handSlot" class="cards"></div>
-      </div>
-
-      <div id="drawnWrap" style="display:none">
-        <div class="field-label">Pescata</div>
-        <div id="drawnSlot" class="cards"></div>
+      <!-- Tavolo Scommessa -->
+      <div id="tableScommessa" class="stack" style="display:none">
+        <div id="bidBar" class="panel stack" style="display:none">
+          <div class="muted">Quante prese farai?</div>
+          <div id="bidButtons" class="row"></div>
+        </div>
+        <div class="panel">
+          <div class="muted">Carte sul tavolo</div>
+          <div id="trickCards" class="cards"></div>
+        </div>
+        <div id="headBar" class="panel stack" style="display:none">
+          <div class="muted">Carta in testa (degli altri)</div>
+          <div id="headCards" class="cards"></div>
+          <div class="row">
+            <button id="headYesBtn">Prendo</button>
+            <button id="headNoBtn" class="ghost">Non prendo</button>
+          </div>
+        </div>
+        <div id="handScommessaWrap"><div class="muted">Le tue carte</div><div id="handScommessa" class="cards"></div></div>
       </div>
 
       <button id="nextRoundBtn" style="display:none">Avvia nuova mano</button>
-      <div id="showdownBox" class="showdown" style="display:none"></div>
+      <div id="summaryBox" class="stack"></div>
     </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
-    let state = null;
-    let lastTurnKey = "";
-    let lastToastId = "";
-    let audioCtx = null;
-    const knockAudio = new Audio("/suoni/bussa.mp3");
     const SUIT_FILE = { Denari: "d", Coppe: "c", Spade: "s", Bastoni: "b" };
     const el = (id) => document.getElementById(id);
 
-    // Mini generatore QR SVG (versione compatta per URL corto)
-    function renderQrSvg(text) {
-      const size = 21;
-      const cells = [];
-      let hash = 2166136261;
-      for (let i = 0; i < text.length; i++) {
-        hash ^= text.charCodeAt(i);
-        hash = Math.imul(hash, 16777619);
-      }
-      const isFinder = (r, c) =>
-        (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
-      const finderVal = (r, c) => {
-        const br = r >= size - 7 ? r - (size - 7) : r;
-        const bc = c >= size - 7 ? c - (size - 7) : c;
-        if (br === 0 || br === 6 || bc === 0 || bc === 6) return 1;
-        if (br >= 2 && br <= 4 && bc >= 2 && bc <= 4) return 1;
-        return 0;
-      };
-      for (let r = 0; r < size; r++) {
-        for (let c = 0; c < size; c++) {
-          let dark = isFinder(r, c)
-            ? finderVal(r, c) === 1
-            : (((hash >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13 + text.charCodeAt(c % text.length))) & 1) === 1;
-          if (dark) cells.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="#111"/>`);
-        }
-      }
-      el("qrBox").innerHTML = `<svg width="78" height="78" viewBox="0 0 ${size} ${size}">${cells.join("")}</svg>`;
-    }
+    let selectedGame = "31";
+    let directJoinMode = false;
+    let state = null;
+    let lastToastId = "";
 
-    function playTone(freq, duration = 0.14, type = "triangle", delay = 0) {
-      try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        if (!audioCtx) audioCtx = new Ctx();
-        if (audioCtx.state === "suspended") audioCtx.resume();
-        const now = audioCtx.currentTime + delay;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.18, now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.02);
-      } catch (_) {}
-    }
-
-    function playKnock() {
-      knockAudio.currentTime = 0;
-      knockAudio.play().catch(() => {
-        playTone(150, 0.09, "square", 0);
-        playTone(125, 0.12, "square", 0.14);
-      });
-    }
-
-    function show31Toast(isMine) {
-      const t = el("toast31");
-      t.className = `toast-31 ${isMine ? "gold" : "red"} visible`;
-      clearTimeout(show31Toast._timer);
-      show31Toast._timer = setTimeout(() => t.classList.remove("visible"), 2400);
-    }
-
-    function calcScore(hand) {
-      if (!hand || !hand.length) return 0;
-      const totals = { Denari: 0, Coppe: 0, Spade: 0, Bastoni: 0 };
-      for (const c of hand) totals[c.suit] = (totals[c.suit] || 0) + (Number(c.value) || 0);
-      return Math.max(...Object.values(totals));
-    }
-
-    function cardImgHtml(c, clickable = false, onClick = "", isBack = false) {
-      const cls = clickable ? "clickable" : "";
-      if (isBack) {
-        return `<div class="${cls}" ${onClick}><img src="/carte/bg.jpg" alt="Retro" class="card-img" /></div>`;
-      }
-      const url = `/carte/${c.fileCode || "1"}${SUIT_FILE[c.suit] || "d"}.jpg`;
-      return `<div class="${cls}" ${onClick}><img src="${url}" alt="${c.label} ${c.suit}" class="card-img" /></div>`;
-    }
-
-    // Controlli ingresso
-    el("openCreateBtn").onclick = () => {
-      el("createPanel").style.display = "flex";
-      el("joinPanel").style.display = "none";
-    };
-    el("openJoinBtn").onclick = () => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("game") && params.get("room")) {
+      selectedGame = params.get("game") === "scommessa" ? "scommessa" : "31";
+      directJoinMode = true;
+      el("joinCodeInput").value = params.get("room").toUpperCase();
+      el("gamePicker").style.display = "none";
+      el("authScreen").style.display = "flex";
+      el("authActions").style.display = "none";
       el("joinPanel").style.display = "flex";
-      el("createPanel").style.display = "none";
-    };
-    el("createTimerEnabled").onchange = () => {
-      el("createTimerSecWrap").style.display = el("createTimerEnabled").checked ? "flex" : "none";
-    };
-    el("modalTimerEnabled").onchange = () => {
-      el("modalTimerSecWrap").style.display = el("modalTimerEnabled").checked ? "flex" : "none";
-    };
+      el("appTitle").textContent = selectedGame === "scommessa" ? "Scommessa" : "31";
+    }
+
+    function openAuth(game) {
+      selectedGame = game;
+      directJoinMode = false;
+      el("appTitle").textContent = game === "scommessa" ? "Scommessa" : "31";
+      el("gamePicker").style.display = "none";
+      el("authScreen").style.display = "flex";
+      el("authActions").style.display = "flex";
+      el("backGamesBtn").style.display = "inline-block";
+      el("createLives").value = game === "scommessa" ? 2 : 3;
+      el("createBots").setAttribute("max", game === "scommessa" ? 5 : 7);
+      el("scommessaCreateOpts").style.display = game === "scommessa" ? "flex" : "none";
+    }
+
+    el("pick31Btn").onclick = () => openAuth("31");
+    el("pickScommessaBtn").onclick = () => openAuth("scommessa");
+    el("backGamesBtn").onclick = () => { location.href = location.pathname; };
+    el("openCreateBtn").onclick = () => { el("createPanel").style.display = "flex"; el("joinPanel").style.display = "none"; };
+    el("openJoinBtn").onclick = () => { el("joinPanel").style.display = "flex"; el("createPanel").style.display = "none"; };
+    el("createTimerEnabled").onchange = () => { el("createTimerWrap").style.display = el("createTimerEnabled").checked ? "flex" : "none"; };
 
     el("confirmCreateBtn").onclick = () => socket.emit("room:create", {
       name: el("nameInput").value,
+      game: selectedGame,
       lives: el("createLives").value,
       botCount: el("createBots").value,
       timerEnabled: el("createTimerEnabled").checked,
-      turnTimer: el("createTimerSec").value
-    });
-
-    el("confirmJoinBtn").onclick = () => socket.emit("room:join", {
-      code: el("joinCodeInput").value,
-      name: el("nameInput").value
-    });
-
-    // Condivisione
-    function shareUrl() {
-      return `${location.origin}?room=${state ? state.code : ""}`;
-    }
-    el("shareBtn").onclick = async () => {
-      const url = shareUrl();
-      if (navigator.share) {
-        try { await navigator.share({ title: "31 Napoletano", url }); return; } catch (_) {}
+      turnTimer: el("createTimerSec").value,
+      scommessaSettings: {
+        specialCard: el("specialCardSel").value,
+        ladderBounce: el("ladderBounceChk").checked,
+        leaderFollowsTrick: el("leaderFollowsChk").checked
       }
+    });
+
+    el("confirmJoinBtn").onclick = () => socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value });
+    el("shareBtn").onclick = async () => {
+      const url = `${location.origin}?game=${state.game}&room=${state.code}`;
+      if (navigator.share) { try { await navigator.share({ title: el("appTitle").textContent, url }); return; } catch (_) {} }
       navigator.clipboard?.writeText(url);
       alert("Link copiato");
     };
 
-    // Modal impostazioni
-    el("editSettingsBtn").onclick = () => {
-      if (!state) return;
-      el("modalLives").value = state.livesSetting;
-      el("modalBots").value = state.botCountSetting;
-      el("modalTimerEnabled").checked = state.timerEnabled;
-      el("modalTimerSec").value = state.turnTimerSetting;
-      el("modalTimerSecWrap").style.display = state.timerEnabled ? "flex" : "none";
-      el("settingsModal").classList.add("show");
-    };
-    el("closeModalBtn").onclick = () => el("settingsModal").classList.remove("show");
-    el("saveModalBtn").onclick = () => {
-      socket.emit("room:settings", {
-        lives: el("modalLives").value,
-        botCount: el("modalBots").value,
-        timerEnabled: el("modalTimerEnabled").checked,
-        turnTimer: el("modalTimerSec").value
-      });
-      el("settingsModal").classList.remove("show");
-    };
-
-    // Azioni partita
-    el("startGameBtn").onclick = () => socket.emit("game:start");
+    el("startBtn").onclick = () => socket.emit("game:start");
     el("nextRoundBtn").onclick = () => socket.emit("game:next_round");
-    el("knockBtn").onclick = () => socket.emit("turn:knock");
+    el("knock31Btn").onclick = () => socket.emit("turn:knock");
     el("call31Btn").onclick = () => socket.emit("turn:call31");
+    el("headYesBtn").onclick = () => socket.emit("scommessa:head", { choice: "yes" });
+    el("headNoBtn").onclick = () => socket.emit("scommessa:head", { choice: "no" });
+    el("specialMaxBtn").onclick = () => { el("specialModal").classList.remove("show"); socket.emit("scommessa:play", { index: 0, mode: "max" }); };
+    el("specialMinBtn").onclick = () => { el("specialModal").classList.remove("show"); socket.emit("scommessa:play", { index: 0, mode: "min" }); };
 
-    function askEndGame() {
-      if (confirm("Terminare la partita per tutti?")) socket.emit("game:end");
+    function askEnd() { if (confirm("Terminare la partita per tutti?")) socket.emit("game:end"); }
+    el("endGameBtn").onclick = askEnd;
+    el("endFrom31Btn").onclick = askEnd;
+    el("winHomeBtn").onclick = () => { location.href = location.pathname; };
+    el("winNewBtn").onclick = () => { el("winOverlay").classList.remove("show"); socket.emit("game:start"); };
+
+    function cardHtml(c, clickAttr = "", isBack = false) {
+      const cls = clickAttr ? "clickable" : "";
+      if (isBack) return `<div class="${cls}" ${clickAttr}><img src="/carte/bg.jpg" class="card-img" alt="Retro" /></div>`;
+      return `<div class="${cls}" ${clickAttr}><img src="/carte/${c.fileCode || c.num}${SUIT_FILE[c.suit] || "d"}.jpg" class="card-img" alt="${c.label} ${c.suit}" /></div>`;
     }
-    el("topEndBtn").onclick = askEndGame;
-    el("endFrom31Btn").onclick = askEndGame;
-    el("winLobbyBtn").onclick = () => {
-      el("winOverlay").classList.remove("show");
-      location.reload();
-    };
-    el("winNewGameBtn").onclick = () => {
-      el("winOverlay").classList.remove("show");
-      socket.emit("game:start");
-    };
 
-    // Precompila codice da URL ?room=XXXXX
-    const params = new URLSearchParams(location.search);
-    if (params.get("room")) {
-      el("joinCodeInput").value = params.get("room").toUpperCase();
-      el("joinPanel").style.display = "flex";
+    function calc31(hand) {
+      if (!hand || !hand.length) return 0;
+      const t = { Denari: 0, Coppe: 0, Spade: 0, Bastoni: 0 };
+      for (const c of hand) t[c.suit] += Number(c.value) || 0;
+      return Math.max(...Object.values(t));
     }
 
     socket.on("error:msg", (m) => alert(m));
@@ -629,134 +291,96 @@
     socket.on("room:state", (s) => {
       state = s;
       const isHost = s.hostId === s.yourId;
-
+      el("appTitle").textContent = s.game === "scommessa" ? "Scommessa" : "31";
+      el("gamePicker").style.display = "none";
       el("authScreen").style.display = "none";
-      el("topEndBtn").style.display = s.phase !== "lobby" ? "inline-block" : "none";
+      el("backGamesBtn").style.display = "none";
+      el("endGameBtn").style.display = s.phase !== "lobby" ? "inline-block" : "none";
 
       if (s.phase === "lobby") {
         el("lobbyScreen").style.display = "flex";
         el("gameScreen").style.display = "none";
         el("lobbyCode").textContent = s.code;
-        renderQrSvg(shareUrl());
-        el("editSettingsBtn").style.display = isHost ? "inline-block" : "none";
-        el("startGameBtn").style.display = isHost ? "block" : "none";
-        const timerTxt = s.timerEnabled ? `${s.turnTimerSetting} sec` : "off";
-        el("settingsSummaryText").textContent = `${s.livesSetting} vite · ${s.botCountSetting} bot · timer ${timerTxt}`;
-        el("lobbyPlayers").innerHTML = s.players.map((p) =>
-          `<div class="player-tile"><span>${p.name}${p.isBot ? " · bot" : ""}</span><span>♥ ${p.lives}</span></div>`
-        ).join("");
+        el("lobbySummary").textContent = `${s.livesSetting} vite · ${s.botCountSetting} bot` + (s.timerEnabled ? ` · ${s.turnTimerSetting} sec` : "");
+        el("startBtn").style.display = isHost ? "block" : "none";
+        el("lobbyPlayers").innerHTML = s.players.map((p) => `<div class="p-card">${p.name}${p.isBot ? " · bot" : ""} — ♥ ${p.lives}</div>`).join("");
         return;
       }
 
       el("lobbyScreen").style.display = "none";
       el("gameScreen").style.display = "flex";
-
-      const score = calcScore(s.yourHand);
-      el("scoreChip").textContent = `${score} pt`;
       el("eventChip").textContent = s.lastEvent || "";
-      el("timerChip").style.display = s.phase === "playing" && s.timerEnabled ? "inline-block" : "none";
+      el("timerChip").style.display = s.timerEnabled && ["playing", "bidding", "head_decision"].includes(s.phase) ? "inline-block" : "none";
       el("timerChip").textContent = `${s.turnRemaining} sec`;
 
-      const current = s.players[s.turnIndex];
-      const isMyTurn = s.phase === "playing" && current && current.id === s.yourId;
-      const hasDrawn = Boolean(s.drawnCard);
-
-      // 31 servito toast
-      if (s.thirtyOneEvent && s.thirtyOneEvent.id !== lastToastId) {
-        lastToastId = s.thirtyOneEvent.id;
-        show31Toast(s.thirtyOneEvent.winnerIds.includes(s.yourId));
-      }
-
-      // Overlay chiama 31
-      const has31 = s.phase === "playing" && score === 31;
-      el("call31Overlay").classList.toggle("show", has31);
-      el("endFrom31Btn").style.display = isHost ? "inline-block" : "none";
-
-      // Overlay vittoria
-      const iWon = s.phase === "finished" && s.winnerId === s.yourId;
-      el("winOverlay").classList.toggle("show", iWon);
-      el("winNewGameBtn").style.display = isHost ? "inline-block" : "none";
-
-      // Banner turno
-      const banner = el("turnBanner");
-      banner.className = "banner";
-      if (s.phase === "playing" && current) {
-        const first = s.turnCountInHand === 1 ? " · Primo turno" : "";
-        const knock = s.knockerId ? ` · Ultimo giro (${s.remainingTurnsAfterKnock})` : "";
-        if (isMyTurn) {
-          banner.classList.add("mine");
-          banner.textContent = `Tocca a te${first}${knock}`;
-        } else {
-          banner.textContent = `Turno di ${current.name}${first}${knock}`;
-        }
-        if (s.knockerId) banner.classList.add("knock");
-      } else {
-        banner.textContent = s.lastEvent || "";
-      }
-
-      if (s.lastSoundCue === "knock") {
-        el("shell").classList.remove("shake");
-        void el("shell").offsetWidth;
-        el("shell").classList.add("shake");
-        playKnock();
-      } else if (s.lastSoundCue === "draw") {
-        playTone(420, 0.06, "sine", 0);
-      }
-
-      const turnKey = `${s.handNumber}-${s.turnIndex}-${s.phase}`;
-      if (isMyTurn && turnKey !== lastTurnKey) {
-        playTone(660, 0.1, "sine", 0);
-        playTone(880, 0.12, "sine", 0.09);
-      }
-      lastTurnKey = turnKey;
-
-      el("knockBtn").disabled = !isMyTurn || hasDrawn || Boolean(s.knockerId);
+      const cur = s.players[s.turnIndex];
+      const isMyTurn = cur && cur.id === s.yourId;
+      el("turnBanner").textContent = s.phase === "playing" && cur ? (isMyTurn ? "Tocca a te" : `Turno di ${cur.name}`) : (s.lastEvent || "");
       el("nextRoundBtn").style.display = isHost && s.phase === "round_over" ? "block" : "none";
+      el("winOverlay").classList.toggle("show", s.phase === "finished" && s.winnerId === s.yourId);
+      el("winNewBtn").style.display = isHost ? "inline-block" : "none";
 
       el("gamePlayers").innerHTML = s.players.map((p, idx) => {
-        const active = idx === s.turnIndex && s.phase === "playing";
-        const knocked = p.id === s.knockerId;
-        return `<div class="player-tile ${active ? "active" : ""} ${knocked ? "knocked" : ""}">
-          <span>${p.name}${p.isBot ? " · bot" : ""}</span>
-          <span>♥ ${p.lives}</span>
-        </div>`;
+        const extra = s.game === "scommessa" ? ` · preso ${p.tricks || 0}/${p.bid ?? "-"}` : "";
+        return `<div class="p-card ${idx === s.turnIndex && s.phase === "playing" ? "active" : ""}">${p.name}${p.isBot ? " · bot" : ""} — ♥ ${p.lives}${extra}</div>`;
       }).join("");
 
-      const canDrawDeck = isMyTurn && !hasDrawn && s.deckCount > 0;
-      el("deckSlot").innerHTML = s.deckCount > 0
-        ? cardImgHtml(null, canDrawDeck, canDrawDeck ? `onclick="socket.emit('turn:draw',{source:'deck'})"` : "", true)
-        : `<span class="chip">Vuoto</span>`;
-
-      const canDrawDiscard = isMyTurn && !hasDrawn && Boolean(s.discardTop);
-      el("discardSlot").innerHTML = s.discardTop
-        ? cardImgHtml(s.discardTop, canDrawDiscard, canDrawDiscard ? `onclick="socket.emit('turn:draw',{source:'discard'})"` : "", false)
-        : `<span class="chip">Vuoto</span>`;
-
-      el("handSlot").innerHTML = (s.yourHand || []).map((c, idx) => {
-        const canDiscard = isMyTurn && hasDrawn;
-        return cardImgHtml(c, canDiscard, canDiscard ? `onclick="socket.emit('turn:discard',{index:${idx}})"` : "", false);
-      }).join("");
-
-      if (s.drawnCard) {
-        el("drawnWrap").style.display = "block";
-        el("drawnSlot").innerHTML = cardImgHtml(s.drawnCard, true, `onclick="socket.emit('turn:discard',{index:'drawn'})"`, false);
+      if (s.game === "31") {
+        el("table31").style.display = "flex";
+        el("tableScommessa").style.display = "none";
+        const score = calc31(s.yourHand);
+        el("hudPrimary").textContent = `${score} pt`;
+        el("call31Overlay").classList.toggle("show", s.phase === "playing" && score === 31);
+        el("endFrom31Btn").style.display = isHost ? "inline-block" : "none";
+        if (s.thirtyOneEvent && s.thirtyOneEvent.id !== lastToastId) {
+          lastToastId = s.thirtyOneEvent.id;
+          const t = el("toast31");
+          t.className = `toast-31 ${s.thirtyOneEvent.winnerIds.includes(s.yourId) ? "gold" : "red"} visible`;
+          setTimeout(() => t.classList.remove("visible"), 2200);
+        }
+        const hasDrawn = Boolean(s.drawnCard);
+        el("knock31Btn").disabled = !isMyTurn || hasDrawn || Boolean(s.knockerId);
+        el("deck31").innerHTML = s.deckCount > 0 ? cardHtml(null, isMyTurn && !hasDrawn ? `onclick="socket.emit('turn:draw',{source:'deck'})"` : "", true) : `<span class="chip">Vuoto</span>`;
+        el("discard31").innerHTML = s.discardTop ? cardHtml(s.discardTop, isMyTurn && !hasDrawn ? `onclick="socket.emit('turn:draw',{source:'discard'})"` : "", false) : `<span class="chip">Vuoto</span>`;
+        el("hand31").innerHTML = (s.yourHand || []).map((c, i) => cardHtml(c, isMyTurn && hasDrawn ? `onclick="socket.emit('turn:discard',{index:${i}})"` : "", false)).join("");
+        el("drawn31Wrap").style.display = hasDrawn ? "block" : "none";
+        if (hasDrawn) el("drawn31").innerHTML = cardHtml(s.drawnCard, `onclick="socket.emit('turn:discard',{index:'drawn'})"`, false);
+        el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel"><strong>${r.name}</strong> — ${r.score} pt — ♥ ${r.lives}<div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
       } else {
-        el("drawnWrap").style.display = "none";
-      }
+        el("table31").style.display = "none";
+        el("tableScommessa").style.display = "flex";
+        const me = s.players.find((p) => p.id === s.yourId);
+        el("hudPrimary").textContent = `Mano ${s.handNumber} · ${s.cardsPerHand || 0} carte · preso ${me?.tricks || 0}/${me?.bid ?? "-"}`;
+        el("specialModal").classList.toggle("show", Boolean(s.pendingSpecialCard));
 
-      if (s.revealedHands && s.revealedHands.length) {
-        el("showdownBox").style.display = "grid";
-        el("showdownBox").innerHTML = s.revealedHands.map((rp) => `
-          <div class="reveal-row ${rp.lostLife ? "loser" : ""}">
-            <div class="row" style="justify-content:space-between">
-              <strong>${rp.name}</strong>
-              <span>${rp.score} pt · ♥ ${rp.lives}${rp.lostLife ? " · -1 vita" : ""}</span>
-            </div>
-            <div class="cards">${rp.cards.map((c) => cardImgHtml(c, false, "", false)).join("")}</div>
-          </div>
-        `).join("");
-      } else {
-        el("showdownBox").style.display = "none";
+        const showBid = s.phase === "bidding" && isMyTurn;
+        el("bidBar").style.display = showBid ? "flex" : "none";
+        if (showBid) {
+          const sumBids = s.players.reduce((a, p) => a + (p.bid || 0), 0);
+          const remainingToBid = s.players.filter((p) => p.lives > 0 && p.bid == null).length;
+          const isLast = remainingToBid === 1;
+          el("bidButtons").innerHTML = Array.from({ length: s.cardsPerHand + 1 }, (_, n) => {
+            const barred = isLast && sumBids + n === s.cardsPerHand;
+            return `<button class="${barred ? "barred" : ""}" ${barred ? "disabled" : ""} onclick="socket.emit('scommessa:bid',{bid:${n}})">${n}</button>`;
+          }).join("");
+        }
+
+        el("trickCards").innerHTML = (s.trickPlays || []).map((tp) => `<div><div class="muted">${tp.playerName}</div>${cardHtml(tp.card)}</div>`).join("");
+        const showHead = s.phase === "head_decision" && me && me.lives > 0;
+        el("headBar").style.display = showHead ? "flex" : "none";
+        el("handScommessaWrap").style.display = showHead ? "none" : "block";
+        if (showHead) {
+          const others = s.players.filter((p) => p.lives > 0 && p.id !== s.yourId);
+          el("headCards").innerHTML = cardHtml(null, "", true) + others.map((o) => `<div><div class="muted">${o.name}</div>${o.headCard ? cardHtml(o.headCard) : ""}</div>`).join("");
+          el("headYesBtn").disabled = Boolean(me.headChoice);
+          el("headNoBtn").disabled = Boolean(me.headChoice);
+        } else {
+          const canPlay = s.phase === "playing" && isMyTurn;
+          el("handScommessa").innerHTML = (s.yourHand || []).map((c, i) => cardHtml(c, canPlay ? `onclick="socket.emit('scommessa:play',{index:${i},mode:'max'})"` : "", false)).join("");
+        }
+
+        const sum = s.scommessaSummary;
+        el("summaryBox").innerHTML = sum ? sum.rows.map((r) => `<div class="panel"><strong>${r.name}</strong> — ♥ ${r.lives}${r.lost ? ` · -${r.lost} vita` : ""}${r.card ? `<div class="cards">${cardHtml(r.card)}</div>` : ""}</div>`).join("") : "";
       }
     });
   </script>
