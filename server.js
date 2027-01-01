@@ -144,6 +144,7 @@ function reshuffleDiscard31(room, keepTopAsDiscard = true) {
     room.discard = [sh.pop()];
     room.deck = sh;
   }
+  room.lastSoundCue = "reshuffle";
   return true;
 }
 
@@ -153,10 +154,21 @@ function ensureDeck31(room) {
   return room.deck.length > 0;
 }
 
+function nextAliveIndex(room, fromIndex) {
+  let next = (fromIndex + 1) % room.players.length;
+  let guard = 0;
+  while (room.players[next].lives <= 0 && guard < room.players.length) {
+    next = (next + 1) % room.players.length;
+    guard++;
+  }
+  return next;
+}
+
 function publicRoomState(room) {
   const alive = activePlayers(room);
-  const winnerId = room.phase === "finished" && alive.length === 1 ? alive[0].id : null;
+  const winner = room.phase === "finished" && alive.length === 1 ? alive[0] : null;
   const showAll31 = room.game === "31" && (room.phase === "round_over" || room.phase === "finished");
+  const headRevealed = room.game === "scommessa" && room.cardsPerHand === 1 && (room.phase === "round_over" || room.phase === "finished");
 
   return {
     code: room.code,
@@ -173,8 +185,11 @@ function publicRoomState(room) {
     turnIndex: room.turnIndex,
     lastEvent: room.lastEvent,
     lastSoundCue: room.lastSoundCue,
+    lastTrickWinnerId: room.lastTrickWinnerId || null,
+    trickSeq: room.trickSeq || 0,
     thirtyOneEvent: room.thirtyOneEvent,
-    winnerId,
+    winnerId: winner ? winner.id : null,
+    winnerName: winner ? winner.name : null,
     knockerId: room.knockerId,
     remainingTurnsAfterKnock: room.remainingTurnsAfterKnock,
     deckCount: room.deck.length,
@@ -188,6 +203,7 @@ function publicRoomState(room) {
     scommessaSettings: room.scommessaSettings,
     cardsPerHand: room.cardsPerHand,
     isHeadRound: room.cardsPerHand === 1,
+    headRevealed,
     trickPlays: room.trickPlays || [],
     trickNumber: room.trickNumber || 0,
     scommessaSummary: room.scommessaSummary || null,
@@ -200,7 +216,9 @@ function publicRoomState(room) {
       bid: p.bid,
       tricks: p.tricks,
       headChoice: p.headChoice,
-      headCard: room.game === "scommessa" && room.phase === "head_decision" && p.lives > 0 ? p.hand[0] : null
+      headCard: room.game === "scommessa" && room.cardsPerHand === 1 && p.lives > 0
+        ? (room.phase === "head_decision" ? p.hand[0] : (headRevealed ? p.hand[0] : null))
+        : null
     }))
   };
 }
@@ -212,9 +230,18 @@ function broadcastRoom(room) {
     if (room.game === "scommessa" && room.phase === "head_decision" && p.lives > 0) {
       state.players = state.players.map((sp) => (sp.id === p.id ? { ...sp, headCard: null } : sp));
       state.yourHand = [];
+      state.yourHeadCard = null;
+    } else if (room.game === "scommessa" && room.cardsPerHand === 1 && p.lives > 0) {
+      state.yourHand = [];
+      state.yourHeadCard = p.hand[0] || null;
     } else {
       state.yourHand = p.hand;
+      state.yourHeadCard = null;
     }
+
+    const lostMap = room.lastLostByPlayer || {};
+    state.yourLostLives = lostMap[p.id] || 0;
+
     const pendSpec = room.pendingSpecial && room.pendingSpecial.playerId === p.id ? room.pendingSpecial : null;
     io.to(p.id).emit("room:state", {
       ...state,
@@ -254,16 +281,6 @@ function startTurnTimer(room) {
   }, 1000);
 }
 
-function nextAliveIndex(room, fromIndex) {
-  let next = (fromIndex + 1) % room.players.length;
-  let guard = 0;
-  while (room.players[next].lives <= 0 && guard < room.players.length) {
-    next = (next + 1) % room.players.length;
-    guard++;
-  }
-  return next;
-}
-
 function handleTimeout(room) {
   if (room.game === "31") {
     const current = room.players[room.turnIndex];
@@ -300,6 +317,7 @@ function startHand31(room) {
   room.handNumber += 1;
   room.turnCountInHand = 1;
   room.lastLoserIds = [];
+  room.lastLostByPlayer = {};
   room.thirtyOneEvent = null;
   room.deck = createDeck();
   room.discard = [];
@@ -325,13 +343,16 @@ function resolveThirtyOne31(room, winners) {
   const names = winners.map((w) => w.name).join(", ");
   const verb = winners.length === 1 ? "ha fatto 31" : "hanno fatto 31";
   const losers = [];
+  const lostMap = {};
   for (const p of room.players) {
     if (p.lives > 0 && !winners.some((w) => w.id === p.id)) {
       p.lives -= 1;
       losers.push(p.id);
+      lostMap[p.id] = 1;
     }
   }
   room.lastLoserIds = losers;
+  room.lastLostByPlayer = lostMap;
   room.thirtyOneEvent = { id: `${Date.now()}-${crypto.randomInt(1e5)}`, winnerIds: winners.map((w) => w.id) };
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
   room.lastEvent = `${names} ${verb}.`;
@@ -345,8 +366,10 @@ function resolveKnock31(room) {
   const scores = alive.map((p) => ({ p, score: handScore31(p.hand) }));
   const minScore = Math.min(...scores.map((s) => s.score));
   const losers = scores.filter((s) => s.score === minScore).map((s) => s.p);
-  for (const l of losers) l.lives -= 1;
+  const lostMap = {};
+  for (const l of losers) { l.lives -= 1; lostMap[l.id] = 1; }
   room.lastLoserIds = losers.map((l) => l.id);
+  room.lastLostByPlayer = lostMap;
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
   room.lastEvent = `Fine mano · Perde una vita ${losers.map((l) => l.name).join(", ")}.`;
   room.lastSoundCue = "round_end";
@@ -420,6 +443,8 @@ function startHandScommessa(room) {
 
   room.handNumber += 1;
   room.scommessaSummary = null;
+  room.lastLostByPlayer = {};
+  room.lastTrickWinnerId = null;
   room.trickPlays = [];
   room.trickNumber = 0;
   room.pendingSpecial = null;
@@ -429,21 +454,27 @@ function startHandScommessa(room) {
   if (!room.cardsPerHand) {
     room.cardsPerHand = initialN;
     room.scaleDir = -1;
-  } else if (room.scommessaSettings.ladderBounce) {
-    if (room.scaleDir === -1) {
-      room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : 2;
-      if (room.prevCards === 1) room.scaleDir = 1;
-    } else {
-      room.cardsPerHand += 1;
-      if (room.cardsPerHand >= initialN) {
-        room.cardsPerHand = initialN;
-        room.scaleDir = -1;
-      }
-    }
+    room.dealerIndex = room.players.findIndex((p) => p.lives > 0);
   } else {
-    room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : 1;
+    room.dealerIndex = nextAliveIndex(room, room.dealerIndex ?? 0);
+    if (room.scommessaSettings.ladderBounce) {
+      if (room.scaleDir === -1) {
+        room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : 2;
+        if (room.prevCards === 1) room.scaleDir = 1;
+      } else {
+        room.cardsPerHand += 1;
+        if (room.cardsPerHand >= initialN) {
+          room.cardsPerHand = initialN;
+          room.scaleDir = -1;
+        }
+      }
+    } else {
+      room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : 1;
+    }
   }
   room.prevCards = room.cardsPerHand;
+  room.handLeadIndex = room.dealerIndex;
+  room.trickLeadIndex = room.handLeadIndex;
 
   const deck = createDeck();
   for (const p of room.players) {
@@ -453,11 +484,9 @@ function startHandScommessa(room) {
     p.hand = p.lives > 0 ? deck.splice(0, room.cardsPerHand) : [];
   }
 
-  const startIdx = room.players.findIndex((p) => p.lives > 0);
-  room.turnIndex = startIdx;
-
   if (room.cardsPerHand === 1) {
     room.phase = "head_decision";
+    room.turnIndex = room.handLeadIndex;
     room.lastEvent = `Mano ${room.handNumber} · Carta in testa`;
     broadcastRoom(room);
     startTurnTimer(room);
@@ -465,7 +494,7 @@ function startHandScommessa(room) {
   } else {
     room.phase = "bidding";
     room.bidOrder = [];
-    let idx = startIdx;
+    let idx = room.handLeadIndex;
     for (let i = 0; i < alive.length; i++) {
       room.bidOrder.push(room.players[idx].id);
       idx = nextAliveIndex(room, idx);
@@ -508,8 +537,9 @@ function submitBidScommessa(room, playerId, bid) {
   if (room.bidStep >= room.bidOrder.length) {
     room.phase = "playing";
     room.trickNumber = 1;
+    room.trickLeadIndex = room.handLeadIndex;
     room.trickPlays = [];
-    room.turnIndex = room.players.findIndex((pl) => pl.lives > 0);
+    room.turnIndex = room.trickLeadIndex;
     room.lastEvent = `Presa 1/${room.cardsPerHand}`;
     broadcastRoom(room);
     startTurnTimer(room);
@@ -536,7 +566,7 @@ function playCardScommessa(room, playerId, index, mode = "max") {
 
   current.hand.splice(index, 1);
   room.trickPlays.push({ playerId, playerName: current.name, card, mode });
-  room.lastSoundCue = "draw";
+  room.lastSoundCue = "play_card";
 
   const aliveCount = activePlayers(room).length;
   if (room.trickPlays.length < aliveCount) {
@@ -553,8 +583,11 @@ function playCardScommessa(room, playerId, index, mode = "max") {
       winner = room.trickPlays[i];
     }
   }
-  const winPlayer = room.players.find((pl) => pl.id === winner.playerId);
-  if (winPlayer) winPlayer.tricks += 1;
+  const winIdx = room.players.findIndex((pl) => pl.id === winner.playerId);
+  if (winIdx >= 0) room.players[winIdx].tricks += 1;
+  room.lastTrickWinnerId = winner.playerId;
+  room.trickSeq = (room.trickSeq || 0) + 1;
+  room.lastSoundCue = "trick_win";
 
   clearRoomTimers(room);
   if (room.trickNumber < room.cardsPerHand) {
@@ -563,9 +596,10 @@ function playCardScommessa(room, playerId, index, mode = "max") {
     room.botTimeout = setTimeout(() => {
       room.trickPlays = [];
       room.trickNumber += 1;
-      room.turnIndex = room.scommessaSettings.leaderFollowsTrick
-        ? room.players.findIndex((pl) => pl.id === winner.playerId)
-        : nextAliveIndex(room, room.turnIndex);
+      room.trickLeadIndex = room.scommessaSettings.leaderFollowsTrick && winIdx >= 0
+        ? winIdx
+        : nextAliveIndex(room, room.trickLeadIndex);
+      room.turnIndex = room.trickLeadIndex;
       room.phase = "playing";
       room.lastEvent = `Presa ${room.trickNumber}/${room.cardsPerHand}`;
       broadcastRoom(room);
@@ -574,12 +608,15 @@ function playCardScommessa(room, playerId, index, mode = "max") {
     }, 1250);
   } else {
     const rows = [];
+    const lostMap = {};
     for (const p of room.players) {
       if (p.lives <= 0) continue;
       const diff = Math.abs((p.tricks || 0) - (p.bid || 0));
       p.lives = Math.max(0, p.lives - diff);
+      lostMap[p.id] = diff;
       rows.push({ id: p.id, name: p.name, bid: p.bid, tricks: p.tricks, lost: diff, lives: p.lives });
     }
+    room.lastLostByPlayer = lostMap;
     room.scommessaSummary = { mode: "ladder", rows };
     room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
     room.lastEvent = "Fine mano";
@@ -606,16 +643,19 @@ function submitHeadChoice(room, playerId, choice) {
   }
 
   const rows = [];
+  const lostMap = {};
   for (const pl of alive) {
     const isHighest = pl.id === highest.id;
     const lost = (pl.headChoice === "yes" && !isHighest) || (pl.headChoice === "no" && isHighest) ? 1 : 0;
     pl.lives = Math.max(0, pl.lives - lost);
+    lostMap[pl.id] = lost;
     rows.push({ id: pl.id, name: pl.name, choice: pl.headChoice, card: pl.hand[0], isHighest, lost, lives: pl.lives });
   }
+  room.lastLostByPlayer = lostMap;
   room.scommessaSummary = { mode: "head", rows };
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
   room.lastEvent = `Carta più alta: ${highest.name}`;
-  room.lastSoundCue = "round_end";
+  room.lastSoundCue = "reveal_end";
   broadcastRoom(room);
 }
 
@@ -661,7 +701,6 @@ function botChooseCardPlay(room, bot) {
   let chosenMode = "max";
 
   if (needTricks <= 0) {
-    // Deve evitare di prendere: gioca la carta più debole (o jolly in modalità min)
     let bestScore = Infinity;
     bot.hand.forEach((c, idx) => {
       const isSpec = isSpecialCard(c, special);
@@ -670,14 +709,12 @@ function botChooseCardPlay(room, bot) {
       if (pwr < bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = mode; }
     });
   } else if (needTricks >= remainingTricks) {
-    // Deve prendere quasi tutto: gioca la più forte
     let bestScore = -Infinity;
     bot.hand.forEach((c, idx) => {
       const pwr = cardPower(c, special, "max", false);
       if (pwr > bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = "max"; }
     });
   } else {
-    // Cerca di vincere solo se serve, altrimenti risparmia le carte alte
     const winners = bot.hand
       .map((c, idx) => ({ c, idx, pwr: cardPower(c, special, "max", false) }))
       .filter((x) => x.pwr > currentBestPower)
@@ -748,11 +785,17 @@ io.on("connection", (socket) => {
       timerInterval: null,
       botTimeout: null,
       lastLoserIds: [],
+      lastLostByPlayer: {},
+      lastTrickWinnerId: null,
+      trickSeq: 0,
       thirtyOneEvent: null,
       lastSoundCue: null,
       deck: [],
       discard: [],
       cardsPerHand: null,
+      dealerIndex: 0,
+      handLeadIndex: 0,
+      trickLeadIndex: 0,
       scaleDir: -1,
       trickPlays: [],
       trickNumber: 0,
@@ -824,6 +867,7 @@ io.on("connection", (socket) => {
     if (!room || room.hostId !== socket.id) return;
     room.handNumber = 0;
     room.cardsPerHand = null;
+    room.dealerIndex = 0;
     for (const p of room.players) p.lives = room.livesSetting;
     room.players = shuffle(room.players);
     if (room.game === "scommessa") startHandScommessa(room);
@@ -901,6 +945,13 @@ io.on("connection", (socket) => {
   socket.on("scommessa:play", ({ index, mode }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.game !== "scommessa") return;
+    if (mode === "cancel") {
+      if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
+        room.pendingSpecial = null;
+        broadcastRoom(room);
+      }
+      return;
+    }
     if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
       const idx = room.pendingSpecial.index;
       room.pendingSpecial = null;
