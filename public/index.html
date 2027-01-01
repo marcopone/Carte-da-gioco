@@ -43,6 +43,7 @@
     button.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     button.danger { background: linear-gradient(180deg, #e55b5b, var(--danger)); color: #fff; }
     button.icon-btn { width: 44px; height: 44px; padding: 0; }
+    button.info-btn { width: 38px; height: 38px; padding: 0; border-radius: 999px; font-family: Georgia, serif; font-style: italic; font-size: 18px; }
     button:disabled, button.barred { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
 
     .picker-grid {
@@ -77,6 +78,11 @@
     .mini-badge { background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
     .mini-badge.knock { background: rgba(245,158,11,0.22); color: #fde68a; font-weight: 700; }
     .mini-badge.loss { background: rgba(224,82,82,0.25); color: #fecaca; font-weight: 700; }
+
+    .rules-body { max-height: 70vh; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 10px; }
+    .rules-cat { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+    .rules-cat h3 { margin: 0 0 6px; font-size: 14px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; }
+    .rules-cat ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; line-height: 1.45; }
 
     .my-hud {
       display: grid; grid-template-columns: repeat(3, minmax(90px, 1fr)); gap: 10px;
@@ -134,6 +140,16 @@
     </div>
   </div>
 
+  <div id="rulesModal" class="overlay" style="text-align:left">
+    <div class="panel stack" style="width:100%;max-width:540px;background:#0e261d">
+      <div class="topbar" style="margin-bottom:2px">
+        <strong id="rulesTitle">Regolamento</strong>
+        <button id="closeRulesBtn" class="ghost" style="padding:7px 11px">✕</button>
+      </div>
+      <div id="rulesContent" class="rules-body"></div>
+    </div>
+  </div>
+
   <div id="settingsModal" class="overlay">
     <div class="panel stack" style="width:100%;max-width:400px;background:#0e261d">
       <div class="topbar" style="margin-bottom:4px">
@@ -165,6 +181,7 @@
     <div class="topbar">
       <h1 id="appTitle">Giochi di carte</h1>
       <div class="row">
+        <button id="infoBtn" class="ghost info-btn" title="Regolamento" aria-label="Regolamento" style="display:none">i</button>
         <button id="backGamesBtn" class="ghost" style="display:none">Giochi</button>
         <button id="leaveLobbyBtn" class="ghost" style="display:none">Esci</button>
         <button id="endGameBtn" class="danger" style="display:none">Termina partita</button>
@@ -319,6 +336,7 @@
     const FIST_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v4"></path><path d="M11 10V5a2 2 0 0 1 4 0v5"></path><path d="M15 10V7a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-2a2 2 0 0 1 4 0"></path></svg>`;
 
     let selectedGame = "31";
+    let currentScreen = "picker"; // picker | auth | lobby | game
     let state = null;
     let lastToastId = "";
     let lastTurnKey = "";
@@ -395,19 +413,116 @@
       el("qrBox").innerHTML = `<svg width="76" height="76" viewBox="0 0 ${size} ${size}">${cells.join("")}</svg>`;
     }
 
+    function buildRulesSections() {
+      const inRoom = (currentScreen === "lobby" || currentScreen === "game") && state;
+      const game = inRoom ? state.game : selectedGame;
+      const lives = inRoom ? state.livesSetting : Math.max(1, Number(el("createLives").value) || (game === "scommessa" ? 2 : 3));
+      const bots = inRoom ? state.botCountSetting : Math.max(0, Number(el("createBots").value) || 0);
+      const timerOn = inRoom ? Boolean(state.timerEnabled) : Boolean(el("createTimerEnabled").checked);
+      const timerSec = inRoom ? state.turnTimerSetting : Math.max(5, Number(el("createTimerSec").value) || 30);
+
+      const scommessaCfg = inRoom && state.scommessaSettings
+        ? state.scommessaSettings
+        : {
+            specialCard: el("specialCardSel").value,
+            ladderBounce: Boolean(el("ladderBounceChk").checked),
+            leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked)
+          };
+
+      const sections = [];
+      if (game === "31") {
+        sections.push({
+          title: "Obiettivo e carte",
+          items: [
+            "Ogni giocatore riceve 3 carte dello stesso seme da sommare (Asso = 11, Figure = 10, altre = valore nominale).",
+            "Obiettivo: avvicinarsi il più possibile a 31 sullo stesso seme ed evitare di avere il punteggio più basso a fine mano."
+          ]
+        });
+        sections.push({
+          title: "Turno e busso",
+          items: [
+            "Nel tuo turno pesca dal mazzo o dagli scarti, poi scarta una carta mantenendo l'ordine della mano.",
+            "Con 31 servito puoi chiamare subito 31: gli altri perdono 1 vita.",
+            "Puoi bussare (icona del pugno) se credi di non avere il punteggio più basso: ogni altro giocatore vivo fa un ultimo giro."
+          ]
+        });
+        sections.push({
+          title: inRoom ? "Regole attive della partita" : "Opzioni di partita",
+          items: [
+            `Vite iniziali: ${lives} per giocatore${inRoom ? "" : " (impostabile prima di creare)"}.`,
+            `Bot in stanza: ${bots}${inRoom ? "" : " (riempiono i posti liberi fino a 8 giocatori totali)"}.`,
+            timerOn
+              ? `Timer turno attivo: ${timerSec} secondi (alla scadenza il turno viene gestito in automatico).`
+              : `Timer turno disattivato${inRoom ? "" : " (se attivato impone un limite di secondi per mossa)"}.`
+          ]
+        });
+      } else {
+        const jollyTxt = scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
+        sections.push({
+          title: "Obiettivo e struttura",
+          items: [
+            "Si gioca a prese: in ogni mano ricevi un numero di carte e devi indovinare quante prese farai.",
+            "A fine mano perdi tante vite quanta è la differenza tra scommessa e prese fatte."
+          ]
+        });
+        sections.push({
+          title: "Scommessa e carta in testa",
+          items: [
+            "La somma delle scommesse dell'ultimo giocatore non può pareggiare le carte distribuite.",
+            "Nella mano da 1 carta (carta in testa) vedi le carte degli altri e decidi se Prendere o Non prendere la più alta."
+          ]
+        });
+        sections.push({
+          title: inRoom ? "Regole attive della partita" : "Opzioni di partita e varianti",
+          items: [
+            `Vite iniziali: ${lives} per giocatore${inRoom ? "" : " (impostabile prima di creare)"}.`,
+            `Bot in stanza: ${bots}${inRoom ? "" : " (riempiono i posti liberi fino a 6 giocatori totali)"}.`,
+            timerOn
+              ? `Timer turno attivo: ${timerSec} secondi per scommessa, giocata o scelta.`
+              : `Timer turno disattivato${inRoom ? "" : " (se attivato limita il tempo di ogni decisione)"}.`,
+            `Jolly attivo: ${jollyTxt} (può valere massimo o minimo assoluto a tua scelta).`,
+            scommessaCfg.ladderBounce
+              ? "Scala a fisarmonica attiva: scesa a 1 carta, la scala risale fino al numero iniziale."
+              : "Scala a fisarmonica disattiva: il numero di carte scende progressivamente fino a 1.",
+            scommessaCfg.leaderFollowsTrick
+              ? "Chi prende inizia attiva: vince la presa e guida la successiva."
+              : "Chi prende inizia disattiva: l'ordine di guida segue la rotazione standard."
+          ]
+        });
+      }
+
+      return { title: `Regolamento · ${game === "scommessa" ? "Scommessa" : "31"}`, sections };
+    }
+
+    function openRules() {
+      const { title, sections } = buildRulesSections();
+      el("rulesTitle").textContent = title;
+      el("rulesContent").innerHTML = sections
+        .map((sec) => `<div class="rules-cat"><h3>${sec.title}</h3><ul>${sec.items.map((it) => `<li>${it}</li>`).join("")}</ul></div>`)
+        .join("");
+      el("rulesModal").classList.add("show");
+    }
+
+    el("infoBtn").onclick = openRules;
+    el("closeRulesBtn").onclick = () => el("rulesModal").classList.remove("show");
+    el("rulesModal").onclick = (e) => { if (e.target === el("rulesModal")) el("rulesModal").classList.remove("show"); };
+
     const params = new URLSearchParams(location.search);
     if (params.get("game") && params.get("room")) {
       selectedGame = params.get("game") === "scommessa" ? "scommessa" : "31";
+      currentScreen = "auth";
       el("joinCodeInput").value = params.get("room").toUpperCase();
       el("gamePicker").style.display = "none";
       el("authScreen").style.display = "flex";
       el("authActions").style.display = "none";
       el("joinPanel").style.display = "flex";
+      el("infoBtn").style.display = "inline-flex";
       el("appTitle").textContent = selectedGame === "scommessa" ? "Scommessa" : "31";
     }
 
     function showGamePicker() {
       state = null;
+      currentScreen = "picker";
       prevHand31 = [];
       prevHandKey31 = "";
       el("appTitle").textContent = "Giochi di carte";
@@ -415,6 +530,7 @@
       el("authScreen").style.display = "none";
       el("lobbyScreen").style.display = "none";
       el("gameScreen").style.display = "none";
+      el("infoBtn").style.display = "none";
       el("backGamesBtn").style.display = "none";
       el("leaveLobbyBtn").style.display = "none";
       el("endGameBtn").style.display = "none";
@@ -424,10 +540,12 @@
 
     function openAuth(game) {
       selectedGame = game;
+      currentScreen = "auth";
       el("appTitle").textContent = game === "scommessa" ? "Scommessa" : "31";
       el("gamePicker").style.display = "none";
       el("authScreen").style.display = "flex";
       el("authActions").style.display = "flex";
+      el("infoBtn").style.display = "inline-flex";
       el("backGamesBtn").style.display = "inline-block";
       el("leaveLobbyBtn").style.display = "none";
       el("createLives").value = game === "scommessa" ? 2 : 3;
@@ -541,11 +659,13 @@
       el("appTitle").textContent = s.game === "scommessa" ? "Scommessa" : "31";
       el("gamePicker").style.display = "none";
       el("authScreen").style.display = "none";
+      el("infoBtn").style.display = "inline-flex";
       el("backGamesBtn").style.display = "none";
       el("leaveLobbyBtn").style.display = s.phase === "lobby" ? "inline-flex" : "none";
       el("endGameBtn").style.display = s.phase !== "lobby" ? "inline-flex" : "none";
 
       if (s.phase === "lobby") {
+        currentScreen = "lobby";
         el("lobbyScreen").style.display = "flex";
         el("gameScreen").style.display = "none";
         el("lobbyCode").textContent = s.code;
@@ -564,6 +684,7 @@
         return;
       }
 
+      currentScreen = "game";
       el("lobbyScreen").style.display = "none";
       el("gameScreen").style.display = "flex";
       el("eventChip").textContent = s.lastEvent || "";
