@@ -176,6 +176,33 @@
     .clickable:hover .card-img { transform: translateY(-7px); transition: transform 0.14s ease; }
     .chip { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
 
+    /* SOLITARIO */
+    .solitaire-board-wrap { overflow-x: auto; padding: 8px 2px 14px; }
+    .solitaire-board { display: grid; grid-template-columns: repeat(10, minmax(34px, 1fr)); gap: 7px; min-width: 390px; }
+    .solitaire-slot { position: relative; min-width: 0; aspect-ratio: 5 / 8; border-radius: 8px; display:flex; align-items:center; justify-content:center; }
+    .solitaire-slot.empty { border: 1px dashed rgba(255,255,255,0.17); background: rgba(0,0,0,0.08); }
+    .solitaire-slot .sol-card { width:100%; height:100%; object-fit:cover; border-radius:8px; box-shadow:0 5px 12px rgba(0,0,0,.38); background:#f7f2e4; }
+    .solitaire-slot button { width:100%; height:100%; padding:0; border:0; border-radius:8px; background:transparent; }
+    .solitaire-slot .sol-card.back { cursor:pointer; }
+    .solitaire-slot .sol-card.reciprocal { animation: solReciprocalGlow 1.25s ease-in-out infinite; }
+    .solitaire-slot.selected .sol-card { outline:2px solid #facc15; outline-offset:2px; }
+    .solitaire-row-label { font-size:11px; color:var(--gold); font-weight:800; text-align:center; min-height:16px; }
+    .solitaire-stock { display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
+    .solitaire-stock-card { width:52px; height:82px; object-fit:cover; border-radius:8px; box-shadow:0 5px 12px rgba(0,0,0,.35); }
+    .solitaire-current { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .solitaire-current img { width:66px; height:106px; object-fit:cover; border-radius:9px; box-shadow:0 8px 18px rgba(0,0,0,.4); }
+    .solitaire-actions { display:flex; gap:9px; flex-wrap:wrap; }
+    .solitaire-score { font-size:clamp(28px,7vw,46px); font-weight:950; color:var(--gold); text-align:center; }
+    .solitaire-help { line-height:1.45; }
+    @keyframes solReciprocalGlow {
+      0%,100% { filter: drop-shadow(0 0 2px rgba(250,204,21,.25)); }
+      50% { filter: drop-shadow(0 0 11px rgba(250,204,21,.98)) drop-shadow(0 0 19px rgba(250,204,21,.58)); }
+    }
+    @media (max-width:520px) {
+      .solitaire-board { min-width:360px; gap:5px; }
+      .solitaire-board-wrap { margin-left:-5px; margin-right:-5px; }
+    }
+
     @keyframes animDiscardUp {
       0% { opacity: 1; transform: translateY(0) scale(1); }
       100% { opacity: 0; transform: translateY(-88px) scale(0.92); }
@@ -387,6 +414,11 @@
         <div class="game-cover-title">Scommessa</div>
         <div class="game-cover-sub">Fino a 6 giocatori</div>
       </div>
+      <div id="pickSolitarioBtn" class="game-cover-card" role="button" tabindex="0">
+        <img src="/solitario.png" alt="Copertina Solitario" class="game-cover-img" />
+        <div class="game-cover-title">Solitario</div>
+        <div class="game-cover-sub">Gioca da solo · 40 carte</div>
+      </div>
     </div>
 
     <div id="authScreen" class="stack" style="display:none">
@@ -539,6 +571,46 @@
 
       <button id="nextRoundBtn" style="display:none">Avvia nuova mano · 0/0 pronti · 20s</button>
       <div id="summaryBox" class="stack"></div>
+    </div>
+
+    <div id="solitaireScreen" class="stack" style="display:none">
+      <div class="row" style="justify-content:space-between">
+        <span class="chip" id="solitaireStatus">Preparazione</span>
+        <span class="chip" id="solitaireMoves">Carte sistemate: 0/40</span>
+      </div>
+      <div class="panel solitaire-help">
+        Disponi le carte nelle quattro righe, una per seme, dalla posizione 1 alla 10. Ogni carta scoperta continua la catena; quando compare un Re, la catena si interrompe e si passa alla successiva carta iniziale.
+      </div>
+      <div class="panel stack">
+        <div class="field-row"><strong>Carte iniziali</strong><span class="muted" id="solitaireReserveCount">4 disponibili</span></div>
+        <div class="solitaire-stock" id="solitaireReserve"></div>
+        <div class="solitaire-current" id="solitaireCurrentWrap" style="display:none">
+          <div><div class="muted">Carta da collocare</div><img id="solitaireCurrent" src="/carte/bg.jpg" alt="Carta corrente" /></div>
+          <div class="muted" id="solitaireCurrentHint"></div>
+        </div>
+      </div>
+      <div class="panel stack">
+        <div class="field-row"><strong>Griglia</strong><span class="muted">4 righe · 10 colonne</span></div>
+        <div class="solitaire-board-wrap"><div id="solitaireBoard" class="solitaire-board"></div></div>
+      </div>
+      <div id="solitaireFinalPanel" class="panel stack" style="display:none">
+        <strong>Fase finale · scopri le carte</strong>
+        <div class="muted">Tocca le carte ancora coperte una alla volta. Le coppie che possono essere scambiate si illumineranno di giallo.</div>
+        <div class="row"><span id="solitaireRevealProgress" class="chip">0 carte scoperte</span><span id="solitaireSwapHint" class="muted">Seleziona una coppia illuminata.</span></div>
+        <button id="solitaireFinishBtn" class="ghost" style="display:none">Termina e calcola punteggio</button>
+      </div>
+      <div id="solitaireResult" class="panel stack" style="display:none">
+        <div class="solitaire-score" id="solitaireScore">0/40</div>
+        <div id="solitaireResultText" class="muted" style="text-align:center"></div>
+        <div class="row" style="justify-content:center">
+          <button id="solitaireAgainBtn">Nuova partita</button>
+          <button id="solitaireHomeBtn" class="ghost">Torna ai giochi</button>
+        </div>
+      </div>
+      <div class="solitaire-actions">
+        <button id="solitaireNewBtn" class="ghost">Ricomincia</button>
+        <button id="solitaireHomeBtnTop" class="ghost">Torna ai giochi</button>
+      </div>
     </div>
   </div>
 
@@ -892,9 +964,39 @@
 
     function openRules() {
       const ctx = getRulesContext();
-      el("rulesTitle").textContent = `Regolamento · ${ctx.game === "scommessa" ? "Scommessa" : "31"}`;
-      el("rulesContent").innerHTML = buildRulesSections(ctx).map((sec) => `<div class="rules-cat"><h3>${sec.title}</h3><ul>${sec.items.map((it) => `<li>${it}</li>`).join("")}</ul></div>`).join("");
-      el("suitsContent").innerHTML = buildSuitsTabHtml(ctx);
+      const isSolitaire = el("solitaireScreen").style.display !== "none";
+      if (isSolitaire) {
+        el("rulesTitle").textContent = "Regolamento · Solitario";
+        el("tabSuitsBtn").style.display = "none";
+        el("rulesContent").innerHTML = `
+          <div class="rules-cat"><h3>Obiettivo</h3><ul>
+            <li>Ordina tutte le 40 carte in quattro righe, una per seme, dalla posizione 1 alla 10.</li>
+            <li>La prima carta collocata in una riga ne determina il seme.</li>
+            <li>Le prime 36 carte sono disposte coperte in una griglia di 4 righe e 9 colonne; le altre quattro formano le carte iniziali.</li>
+          </ul></div>
+          <div class="rules-cat"><h3>Catena di spostamenti</h3><ul>
+            <li>Si parte dalla prima delle quattro carte iniziali. La carta va nella posizione corrispondente al suo valore e al seme della riga.</li>
+            <li>La carta che si trovava in quella posizione viene scoperta e diventa subito la nuova carta da collocare: la catena continua in questo modo.</li>
+            <li>Quando esce un Re, la catena si interrompe e si passa alla successiva carta iniziale. Il Re occupa la decima posizione della propria riga.</li>
+            <li>La partita prosegue finché le carte iniziali sono esaurite o tutte le carte sono state sistemate.</li>
+          </ul></div>
+          <div class="rules-cat"><h3>Fase finale e scambi</h3><ul>
+            <li>Quando non è più possibile proseguire la catena, scopri manualmente, una alla volta, le carte ancora coperte.</li>
+            <li>Le coppie che possono essere scambiate reciprocamente per sistemare entrambe le carte sono evidenziate da un alone giallo pulsante.</li>
+            <li>Seleziona le due carte evidenziate per scambiarle. Dopo ogni scambio, il gioco aggiorna le posizioni e cerca altre coppie valide.</li>
+            <li>Quando non ci sono più scambi possibili, la partita termina.</li>
+          </ul></div>
+          <div class="rules-cat"><h3>Punteggio</h3><ul>
+            <li>Il risultato finale indica quante carte sono nella posizione corretta su 40.</li>
+            <li>Se tutte le 40 carte sono sistemate, hai completato il solitario.</li>
+          </ul></div>`;
+        el("suitsContent").innerHTML = "";
+      } else {
+        el("rulesTitle").textContent = `Regolamento · ${ctx.game === "scommessa" ? "Scommessa" : "31"}`;
+        el("tabSuitsBtn").style.display = "";
+        el("rulesContent").innerHTML = buildRulesSections(ctx).map((sec) => `<div class="rules-cat"><h3>${sec.title}</h3><ul>${sec.items.map((it) => `<li>${it}</li>`).join("")}</ul></div>`).join("");
+        el("suitsContent").innerHTML = buildSuitsTabHtml(ctx);
+      }
       setRulesTab("rules");
       el("rulesModal").classList.add("show");
     }
@@ -919,11 +1021,12 @@
     }
 
     function showGamePicker() {
+      clearTimeout(solitaireChainTimer);
       clearEndVisuals(); state = null; currentScreen = "picker"; lastCall31Key = ""; call31DismissedKey = ""; lastAction31Seq = 0;
       el("mainShell").classList.remove("my-turn-glow");
       el("appTitle").textContent = "Giochi di carte";
       el("gamePicker").style.display = "grid";
-      el("authScreen").style.display = "none"; el("lobbyScreen").style.display = "none"; el("gameScreen").style.display = "none";
+      el("authScreen").style.display = "none"; el("lobbyScreen").style.display = "none"; el("gameScreen").style.display = "none"; el("solitaireScreen").style.display = "none";
       el("infoBtn").style.display = "none"; el("backGamesBtn").style.display = "none"; el("leaveLobbyBtn").style.display = "none"; el("endGameBtn").style.display = "none";
       el("call31Overlay").classList.remove("show");
     }
@@ -942,8 +1045,10 @@
 
     el("pick31Btn").onclick = () => openAuth("31");
     el("pickScommessaBtn").onclick = () => openAuth("scommessa");
+    el("pickSolitarioBtn").onclick = () => startSolitaire();
     el("pick31Btn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openAuth("31"); };
     el("pickScommessaBtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openAuth("scommessa"); };
+    el("pickSolitarioBtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") startSolitaire(); };
     el("backGamesBtn").onclick = () => { clearEndVisuals(); location.href = location.pathname; };
     el("leaveLobbyBtn").onclick = () => { clearEndVisuals(); localStorage.removeItem("cardRoomSession"); savedRoomId = null; roomPlayerId = makePlayerId(); socket.auth = { ...(socket.auth || {}), playerId: roomPlayerId, roomId: null }; socket.emit("room:leave"); };
     socket.on("room:left", () => showGamePicker());
@@ -1156,6 +1261,7 @@
       const isHost = s.hostId === s.yourId;
       el("appTitle").textContent = s.game === "scommessa" ? "Scommessa" : "31";
       el("gamePicker").style.display = "none";
+      el("solitaireScreen").style.display = "none";
       el("authScreen").style.display = "none";
       el("infoBtn").style.display = "inline-flex";
       el("backGamesBtn").style.display = "none";
@@ -1416,6 +1522,201 @@
         if (isFinished) showFinalEndOverlay(iWon, s.winnerName);
       }
     });
+
+    // SOLITARIO: modalità locale, senza lobby o comunicazione con il server.
+    const SOL_SUITS = ["Denari", "Coppe", "Spade", "Bastoni"];
+    let solitaire = null;
+    let solitaireChainTimer = null;
+    const solCardSrc = (card) => `/carte/${card.num}${SUIT_FILE[card.suit]}.jpg`;
+    const solCardName = (card) => `${card.num === 10 ? "Re" : card.num === 9 ? "Cavallo" : card.num === 8 ? "Fante" : card.num} di ${card.suit}`;
+    function solShuffle(cards) {
+      for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+      return cards;
+    }
+    function solSlotId(row, col) { return row * 10 + col; }
+    function solRowForSuit(suit) {
+      let row = solitaire.rowSuits.indexOf(suit);
+      if (row !== -1) return row;
+      row = solitaire.rowSuits.indexOf(null);
+      if (row !== -1) solitaire.rowSuits[row] = suit;
+      return row;
+    }
+    function solTarget(card) {
+      const row = solRowForSuit(card.suit);
+      return row < 0 ? null : { row, col: card.num - 1 };
+    }
+    function solIsCorrect(card, row, col) {
+      return Boolean(card && solitaire.rowSuits[row] === card.suit && card.num === col + 1);
+    }
+    function solScore() {
+      let score = 0;
+      solitaire.slots.forEach((card, id) => { if (card && solIsCorrect(card, Math.floor(id / 10), id % 10)) score++; });
+      return score;
+    }
+    function solFindPairs() {
+      const pairs = [];
+      for (let a = 0; a < 40; a++) {
+        const ca = solitaire.slots[a]; if (!ca || solitaire.hidden.has(a)) continue;
+        const ta = solTarget(ca); if (!ta) continue;
+        const b = solSlotId(ta.row, ta.col);
+        if (b <= a || b === a || solitaire.hidden.has(b)) continue;
+        const cb = solitaire.slots[b]; if (!cb) continue;
+        const tb = solTarget(cb);
+        if (tb && solSlotId(tb.row, tb.col) === a && !solIsCorrect(ca, Math.floor(a / 10), a % 10) && !solIsCorrect(cb, Math.floor(b / 10), b % 10)) pairs.push([a, b]);
+      }
+      return pairs;
+    }
+    function solPlayPlacement(card) {
+      playSound("playCard", () => playTone(480, 0.07, "sine", 0));
+      const target = solTarget(card);
+      if (!target) { solBeginReveal(); return; }
+      const id = solSlotId(target.row, target.col);
+      const displaced = solitaire.slots[id];
+      solitaire.slots[id] = card;
+      if (displaced) solitaire.hidden.delete(id);
+      if (card.num === 10) {
+        solitaire.hasTenthColumn = true;
+        playSound("lifeLost", () => playTone(150, 0.09, "square", 0));
+        solitaire.current = null;
+        solitaire.reserveIndex++;
+        if (solitaire.reserveIndex < solitaire.reserve.length) {
+          solitaire.current = solitaire.reserve[solitaire.reserveIndex];
+          solRender();
+        } else solBeginReveal();
+        return;
+      }
+      if (!displaced) {
+        solitaire.current = null;
+        solBeginReveal();
+        return;
+      }
+      solitaire.current = displaced;
+      solRender();
+      // Continua immediatamente la catena con la carta appena scoperta.
+      clearTimeout(solitaireChainTimer);
+      solitaireChainTimer = setTimeout(() => { if (solitaire && solitaire.phase === "chain" && solitaire.current) solPlayPlacement(solitaire.current); }, 180);
+    }
+    function solBeginReveal() {
+      if (!solitaire || solitaire.phase === "finished") return;
+      solitaire.phase = "reveal";
+      solitaire.current = null;
+      solitaire.selected = null;
+      solitaire.pairs = [];
+      el("solitaireFinalPanel").style.display = "flex";
+      el("solitaireCurrentWrap").style.display = "none";
+      el("solitaireStatus").textContent = "Scopri le carte rimaste";
+      el("solitaireSwapHint").textContent = "Tocca le carte coperte; poi scambia le coppie illuminate.";
+      solRender();
+      if (solitaire.hidden.size === 0) solFinish();
+    }
+    function solReveal(id) {
+      if (!solitaire || solitaire.phase !== "reveal" || !solitaire.hidden.has(id)) return;
+      solitaire.hidden.delete(id);
+      playSound("reveal", () => playTone(520, 0.14, "sine", 0));
+      solitaire.pairs = solFindPairs();
+      solRender();
+      if (solitaire.hidden.size === 0 && solitaire.pairs.length === 0) solFinish();
+    }
+    function solSelect(id) {
+      if (!solitaire || solitaire.phase !== "reveal" || solitaire.hidden.has(id)) return;
+      const pair = solitaire.pairs.find(([a,b]) => a === id || b === id);
+      if (!pair) return;
+      if (solitaire.selected === null) {
+        solitaire.selected = id;
+        el("solitaireSwapHint").textContent = "Ora tocca l'altra carta illuminata della coppia.";
+        solRender();
+        return;
+      }
+      if (solitaire.selected === id) { solitaire.selected = null; solRender(); return; }
+      const a = solitaire.selected, b = id;
+      const valid = solitaire.pairs.some(([x,y]) => (x === a && y === b) || (x === b && y === a));
+      if (!valid) { solitaire.selected = pair.includes(a) ? a : id; solRender(); return; }
+      [solitaire.slots[a], solitaire.slots[b]] = [solitaire.slots[b], solitaire.slots[a]];
+      solitaire.selected = null;
+      playSound("playCard", () => playTone(480, 0.07, "sine", 0));
+      solitaire.pairs = solFindPairs();
+      solRender();
+      if (solitaire.hidden.size === 0 && solitaire.pairs.length === 0) solFinish();
+    }
+    function solRender() {
+      if (!solitaire) return;
+      const board = el("solitaireBoard");
+      const pairIds = new Set(solitaire.pairs.flat());
+      board.innerHTML = "";
+      const visibleColumns = solitaire.hasTenthColumn ? 10 : 9;
+      board.style.gridTemplateColumns = `repeat(${visibleColumns}, minmax(0, 1fr))`;
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < visibleColumns; col++) {
+          const id = solSlotId(row,col), card = solitaire.slots[id];
+          const slot = document.createElement("div");
+          slot.className = `solitaire-slot${card ? "" : " empty"}${solitaire.selected === id ? " selected" : ""}`;
+          if (card) {
+            const img = document.createElement("img"); img.className = "sol-card";
+            if (solitaire.hidden.has(id)) {
+              img.src = "/carte/bg.jpg"; img.alt = "Carta coperta";
+              if (solitaire.phase === "reveal") { const btn = document.createElement("button"); btn.type="button"; btn.setAttribute("aria-label",`Scopri carta riga ${row+1}, colonna ${col+1}`); btn.appendChild(img); btn.onclick=()=>solReveal(id); slot.appendChild(btn); }
+              else slot.appendChild(img);
+            } else {
+              img.src = solCardSrc(card); img.alt = solCardName(card);
+              if (pairIds.has(id)) img.classList.add("reciprocal");
+              if (solitaire.phase === "reveal" && pairIds.has(id)) { const btn=document.createElement("button"); btn.type="button"; btn.appendChild(img); btn.onclick=()=>solSelect(id); slot.appendChild(btn); }
+              else slot.appendChild(img);
+            }
+          }
+          board.appendChild(slot);
+        }
+      }
+      // Etichette dei semi: aggiunte come legenda separata perché le righe vengono assegnate durante la partita.
+      let legend = el("solitaireLegend");
+      if (!legend) { legend=document.createElement("div"); legend.id="solitaireLegend"; legend.className="row"; legend.style.justifyContent="space-around"; board.parentElement.appendChild(legend); }
+      legend.innerHTML = solitaire.rowSuits.map((s,i)=>`<span class="chip">Riga ${i+1}: ${s || "—"}</span>`).join("");
+      el("solitaireMoves").textContent = `Carte sistemate: ${solScore()}/40`;
+      el("solitaireReserveCount").textContent = `${Math.max(0,solitaire.reserve.length-solitaire.reserveIndex)} disponibili`;
+      el("solitaireReserve").innerHTML = solitaire.reserve.map((c,i)=>`<img class="solitaire-stock-card" src="${i < solitaire.reserveIndex ? "/carte/bg.jpg" : (i === solitaire.reserveIndex && solitaire.current ? solCardSrc(c) : "/carte/bg.jpg")}" alt="${i === solitaire.reserveIndex && solitaire.current ? solCardName(c) : "Carta iniziale coperta"}" />`).join("");
+      if (solitaire.current && solitaire.phase === "chain") {
+        el("solitaireCurrentWrap").style.display = "flex"; el("solitaireCurrent").src = solCardSrc(solitaire.current); el("solitaireCurrent").alt = solCardName(solitaire.current);
+        el("solitaireCurrentHint").textContent = `Posizione: ${solitaire.current.num} · ${solitaire.current.suit}`;
+      } else el("solitaireCurrentWrap").style.display = "none";
+      if (solitaire.phase === "reveal") {
+        el("solitaireRevealProgress").textContent = `${36-solitaire.hidden.size}/36 carte scoperte`;
+        el("solitaireFinishBtn").style.display = solitaire.hidden.size === 0 && solitaire.pairs.length === 0 ? "inline-flex" : "none";
+        if (solitaire.pairs.length === 0 && solitaire.hidden.size === 0) el("solitaireSwapHint").textContent = "Nessun altro scambio possibile.";
+      }
+    }
+    function solFinish() {
+      if (!solitaire || solitaire.phase === "finished") return;
+      solitaire.phase = "finished";
+      const score = solScore();
+      el("solitaireFinalPanel").style.display = "none";
+      el("solitaireResult").style.display = "flex";
+      el("solitaireScore").textContent = `${score}/40`;
+      el("solitaireResultText").textContent = score === 40 ? "Hai completato perfettamente il solitario!" : `Hai sistemato ${score} carte su 40.`;
+      el("solitaireStatus").textContent = score === 40 ? "Solitario completato" : "Partita terminata";
+      if (score === 40) { startFireworks(); playSound("victoryLoop", () => playTone(784,0.15,"triangle",0)); }
+      solRender();
+    }
+    function startSolitaire() {
+      clearTimeout(solitaireChainTimer);
+      stopAllEndLoops(); stopFireworks(); clearEndVisuals();
+      const deck = [];
+      SOL_SUITS.forEach(suit => { for (let num=1; num<=10; num++) deck.push({num,suit}); });
+      solShuffle(deck);
+      const gridCards = deck.slice(0,36), reserve = deck.slice(36);
+      solitaire = { slots:Array(40).fill(null), hidden:new Set(), reserve, reserveIndex:0, current:reserve[0], rowSuits:[null,null,null,null], phase:"chain", pairs:[], selected:null, hasTenthColumn:false };
+      gridCards.forEach((card,i)=>{ const id = solSlotId(Math.floor(i / 9), i % 9); solitaire.slots[id] = card; solitaire.hidden.add(id); });
+      el("gamePicker").style.display="none"; el("authScreen").style.display="none"; el("lobbyScreen").style.display="none"; el("gameScreen").style.display="none";
+      el("solitaireScreen").style.display="flex"; el("appTitle").textContent="Solitario";
+      el("infoBtn").style.display="inline-flex"; el("backGamesBtn").style.display="inline-block"; el("leaveLobbyBtn").style.display="none"; el("endGameBtn").style.display="none";
+      el("solitaireFinalPanel").style.display="none"; el("solitaireResult").style.display="none"; el("solitaireStatus").textContent="Catena in corso";
+      solRender();
+      setTimeout(()=>{ if(solitaire && solitaire.phase === "chain" && solitaire.current) solPlayPlacement(solitaire.current); },350);
+    }
+    el("solitaireNewBtn").onclick = startSolitaire;
+    el("solitaireAgainBtn").onclick = startSolitaire;
+    el("solitaireHomeBtn").onclick = () => showGamePicker();
+    el("solitaireHomeBtnTop").onclick = () => showGamePicker();
+    el("solitaireFinishBtn").onclick = solFinish;
+
   </script>
 </body>
 </html>
