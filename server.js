@@ -45,7 +45,7 @@ function shuffle(arr) {
 
 function handScore(hand) {
   const totals = { Denari: 0, Coppe: 0, Spade: 0, Bastoni: 0 };
-  for (const c of hand) totals[c.suit] += c.value;
+  for (const c of hand) totals[c.suit] += Number(c.value) || 0;
   return Math.max(...Object.values(totals));
 }
 
@@ -53,8 +53,7 @@ function bestSuitPotential(cards) {
   let best = 0;
   for (const suit of SUITS) {
     const same = cards.filter((c) => c.suit === suit);
-    const sum = same.reduce((acc, c) => acc + c.value, 0);
-    // Bonus leggero per avere piu carte dello stesso seme (margine di crescita)
+    const sum = same.reduce((acc, c) => acc + (Number(c.value) || 0), 0);
     const bonus = same.length === 2 ? 3 : same.length >= 3 ? 6 : 0;
     best = Math.max(best, sum + bonus);
   }
@@ -105,6 +104,10 @@ function ensureDeckHasCard(room) {
     room.lastEvent = "Mazzo esaurito: scarti rimescolati e rimessi coperti.";
   }
   return room.deck.length > 0;
+}
+
+function activePlayers(room) {
+  return room.players.filter((p) => p.lives > 0);
 }
 
 function publicRoomState(room) {
@@ -163,10 +166,6 @@ function broadcastRoom(room) {
     });
   }
   room.lastSoundCue = null;
-}
-
-function activePlayers(room) {
-  return room.players.filter((p) => p.lives > 0);
 }
 
 function startTurnTimer(room) {
@@ -250,7 +249,6 @@ function startHand(room) {
     p.hand = p.lives > 0 ? [room.deck.pop(), room.deck.pop(), room.deck.pop()] : [];
   }
 
-  // A inizio mano una carta viene sempre messa scoperta negli scarti
   if (room.deck.length === 0) reshuffleFromDiscard(room, false);
   if (room.deck.length > 0) {
     room.discard.push(room.deck.pop());
@@ -315,6 +313,16 @@ function resolveKnock(room) {
   broadcastRoom(room);
 }
 
+function nextAliveIndex(room, fromIndex) {
+  let next = (fromIndex + 1) % room.players.length;
+  let guard = 0;
+  while (room.players[next].lives <= 0 && guard < room.players.length) {
+    next = (next + 1) % room.players.length;
+    guard++;
+  }
+  return next;
+}
+
 function advanceTurn(room) {
   if (room.knockerId) {
     room.remainingTurnsAfterKnock -= 1;
@@ -323,17 +331,8 @@ function advanceTurn(room) {
       return;
     }
   }
-  let next = (room.turnIndex + 1) % room.players.length;
-  let guard = 0;
-  while (room.players[next].lives <= 0 && guard < room.players.length) {
-    next = (next + 1) % room.players.length;
-    guard++;
-  }
-  if (room.players[next].id === room.knockerId) {
-    resolveKnock(room);
-    return;
-  }
-  room.turnIndex = next;
+
+  room.turnIndex = nextAliveIndex(room, room.turnIndex);
   room.turnCountInHand += 1;
   broadcastRoom(room);
   startTurnTimer(room);
@@ -373,13 +372,12 @@ function scheduleBotTurnIfNeeded(room) {
       return;
     }
 
-    // Bussata intelligente con piccolo margine di variabilita
     const knockThreshold = 24 + (Math.random() < 0.25 ? 2 : 0);
     if (!room.knockerId && room.turnCountInHand > activePlayers(room).length && score >= knockThreshold) {
       room.knockerId = current.id;
       const aliveCount = activePlayers(room).length;
       room.remainingTurnsAfterKnock = Math.max(0, aliveCount - 1);
-      room.lastEvent = `${current.name} ha bussato! Ultimo giro per gli altri.`;
+      room.lastEvent = `${current.name} ha bussato! Ultimo giro per tutti gli altri.`;
       room.lastSoundCue = "knock";
       advanceTurn(room);
       return;
@@ -394,7 +392,6 @@ function scheduleBotTurnIfNeeded(room) {
       const bestIdx = chooseBestDiscardIndex(testPool, false);
       const afterDiscard = testPool.filter((_, idx) => idx !== bestIdx);
       const gain = (handScore(afterDiscard) - score) * 2 + (bestSuitPotential(afterDiscard) - currentPotential) * 0.35;
-      // Non prende sempre lo scarto per non risultare prevedibile
       shouldTakeDiscard = gain >= 3.5 && Math.random() < 0.85;
     }
 
@@ -518,6 +515,8 @@ io.on("connection", (socket) => {
     if (!room || room.hostId !== socket.id) return;
     room.handNumber = 0;
     for (const p of room.players) p.lives = room.livesSetting;
+    // Sorteggio dell'ordine dei giocatori a inizio partita
+    room.players = shuffle(room.players);
     startHand(room);
   });
 
@@ -554,7 +553,7 @@ io.on("connection", (socket) => {
     if (!current || current.id !== socket.id || room.knockerId) return;
     room.knockerId = current.id;
     room.remainingTurnsAfterKnock = Math.max(0, activePlayers(room).length - 1);
-    room.lastEvent = `${current.name} ha bussato! Ultimo giro per gli altri.`;
+    room.lastEvent = `${current.name} ha bussato! Ultimo giro per tutti gli altri.`;
     room.lastSoundCue = "knock";
     advanceTurn(room);
   });
