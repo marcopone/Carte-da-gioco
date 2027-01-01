@@ -828,7 +828,7 @@ function handleTimeout(room) {
   else if (room.phase === "playing") {
     const idx = room.pendingSpecial && room.pendingSpecial.playerId === current.id ? room.pendingSpecial.index : 0;
     room.pendingSpecial = null;
-    playCardScommessa(room, current.id, idx, "max");
+    playCardScommessa(room, current.id, idx, "max", true);
   } else if (room.phase === "head_decision") submitHeadChoice(room, current.id, "no");
 }
 
@@ -1188,7 +1188,7 @@ function submitBidScommessa(room, playerId, bid) {
   }
 }
 
-function playCardScommessa(room, playerId, index, mode = "max") {
+function playCardScommessa(room, playerId, index, mode = "max", skipModal = false) {
   if (room.phase !== "playing") return;
   const current = room.players[room.turnIndex];
   if (!current || current.id !== playerId) return;
@@ -1196,7 +1196,7 @@ function playCardScommessa(room, playerId, index, mode = "max") {
   if (!card) return;
 
   const isJolly = isSpecialCard(card, room.scommessaSettings.specialCard);
-  if (isJolly && !current.isBot && !room.pendingSpecial) {
+  if (isJolly && !current.isBot && !skipModal) {
     room.pendingSpecial = { playerId, index, card };
     return broadcastRoom(room);
   }
@@ -1230,6 +1230,7 @@ function playCardScommessa(room, playerId, index, mode = "max") {
   if (room.trickNumber < room.cardsPerHand) {
     room.lastEvent = `Presa a ${winner.playerName}`;
     broadcastRoom(room);
+    // Pausa di 1s per mostrare l'ultima carta + tempo per l'animazione di raccolta (~1s + 0.7s)
     room.botTimeout = setTimeout(() => {
       room.trickPlays = [];
       room.trickNumber += 1;
@@ -1242,24 +1243,28 @@ function playCardScommessa(room, playerId, index, mode = "max") {
       broadcastRoom(room);
       startTurnTimer(room);
       scheduleBotScommessa(room);
-    }, 1700);
+    }, 1750);
   } else {
-    const rows = [];
-    const lostMap = {};
-    for (const p of room.players) {
-      if (p.lives <= 0) continue;
-      const diff = Math.abs((p.tricks || 0) - (p.bid || 0));
-      p.lives = Math.max(0, p.lives - diff);
-      lostMap[p.id] = diff;
-      rows.push({ id: p.id, name: p.name, bid: p.bid, tricks: p.tricks, lost: diff, lives: p.lives });
-    }
-    room.lastLostByPlayer = lostMap;
-    room.scommessaSummary = { mode: "ladder", rows };
-    room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
-    room.lastEvent = "Fine mano";
-    room.lastSoundCue = "round_end";
-    if (room.phase === "round_over") beginRoundReady(room);
-    if (room.phase !== "round_over") broadcastRoom(room);
+    room.lastEvent = `Presa a ${winner.playerName}`;
+    broadcastRoom(room);
+    room.botTimeout = setTimeout(() => {
+      const rows = [];
+      const lostMap = {};
+      for (const p of room.players) {
+        if (p.lives <= 0) continue;
+        const diff = Math.abs((p.tricks || 0) - (p.bid || 0));
+        p.lives = Math.max(0, p.lives - diff);
+        lostMap[p.id] = diff;
+        rows.push({ id: p.id, name: p.name, bid: p.bid, tricks: p.tricks, lost: diff, lives: p.lives });
+      }
+      room.lastLostByPlayer = lostMap;
+      room.scommessaSummary = { mode: "ladder", rows };
+      room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
+      room.lastEvent = "Fine mano";
+      room.lastSoundCue = "round_end";
+      if (room.phase === "round_over") beginRoundReady(room);
+      if (room.phase !== "round_over") broadcastRoom(room);
+    }, 1750);
   }
 }
 
@@ -1384,7 +1389,7 @@ function scheduleBotScommessa(room) {
       submitBidScommessa(room, p.id, botEstimateBid(room, p));
     } else if (room.phase === "playing") {
       const move = botChooseCardPlay(room, p);
-      playCardScommessa(room, p.id, move.index, move.mode);
+      playCardScommessa(room, p.id, move.index, move.mode, true);
     }
   }, 2100);
 }
@@ -1880,9 +1885,9 @@ io.on("connection", (socket) => {
     if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
       const idx = room.pendingSpecial.index;
       room.pendingSpecial = null;
-      return playCardScommessa(room, socket.id, idx, mode === "min" ? "min" : "max");
+      return playCardScommessa(room, socket.id, idx, mode === "min" ? "min" : "max", true);
     }
-    playCardScommessa(room, socket.id, index, mode || "max");
+    playCardScommessa(room, socket.id, index, mode || "max", false);
   });
   socket.on("scommessa:head", ({ choice }) => {
     const room = rooms.get(socket.data.roomCode);
