@@ -147,7 +147,6 @@
       background: rgba(242,196,90,0.14); color: var(--gold); border: 1px solid rgba(242,196,90,0.45);
     }
 
-    /* Uomo Nero: miniature carte coperte nell'elenco giocatori */
     .un-mini-fan {
       display: flex; align-items: center; flex-wrap: wrap; padding-left: 2px; min-height: 28px;
     }
@@ -161,6 +160,12 @@
       outline: 4px solid #ef4444;
       outline-offset: 2px;
       box-shadow: 0 0 0 3px rgba(239,68,68,0.65), 0 0 24px rgba(239,68,68,0.92);
+    }
+    .un-revealed-target .card-img {
+      outline: 4px solid #f2c45a;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 3px rgba(242,196,90,0.7), 0 0 24px rgba(242,196,90,0.95);
+      transform: translateY(-6px);
     }
 
     .rules-tabs { display: flex; gap: 8px; margin-bottom: 4px; }
@@ -826,6 +831,8 @@
     let unHoldTargetCount = null;
     let unHoldTargetName = null;
     let unStolenTargetIndex = null;
+    let unRevealedTargetSlot = null;
+    let unRevealedTargetCard = null;
     let unDrawerPreviewCard = null;
     let pendingEndOverlay = null;
     let finalOverlayDismissedKey = "";
@@ -1157,7 +1164,8 @@
       clearEndVisuals(); state = null; currentScreen = "picker"; lastCall31Key = ""; call31DismissedKey = ""; lastAction31Seq = 0;
       unDrawAnimActive = false;
       if (unDrawAnimTimer) { clearTimeout(unDrawAnimTimer); unDrawAnimTimer = null; }
-      unHoldHandSnapshot = null; unHoldTargetCount = null; unHoldTargetName = null; unStolenTargetIndex = null; unDrawerPreviewCard = null;
+      unHoldHandSnapshot = null; unHoldTargetCount = null; unHoldTargetName = null; unStolenTargetIndex = null;
+      unRevealedTargetSlot = null; unRevealedTargetCard = null; unDrawerPreviewCard = null;
       el("mainShell").classList.remove("my-turn-glow");
       el("appTitle").textContent = "Giochi di carte";
       el("gamePicker").style.display = "grid";
@@ -1368,10 +1376,11 @@
       }
     };
     el("winHomeBtn").onclick = () => { clearEndVisuals(); location.href = location.pathname; };
-    el("winNewBtn").onclick = () => {
+    function triggerNewLobby() {
       clearEndVisuals();
       socket.emit("game:new_lobby", { name: el("nameInput").value });
-    };
+    }
+    el("winNewBtn").onclick = triggerNewLobby;
 
     function draw31(source) {
       playSound("draw31", () => playTone(520, 0.08, "sine", 0));
@@ -1437,7 +1446,7 @@
       return `<div class="un-mini-fan">${imgs}${extra}</div>`;
     }
 
-    function renderUomoNeroBoard(s, prevHandForAnim) {
+    function renderUomoNeroBoard(s, prevState) {
       const me = s.players.find((p) => p.id === s.yourId);
       const cur = s.players[s.turnIndex];
       const canDraw = !unDrawAnimActive && s.phase === "playing" && cur && cur.id === s.yourId && s.uomoNeroSubPhase === "draw" && s.uomoNeroTargetCardCount > 0;
@@ -1449,6 +1458,10 @@
         : "Nessun bersaglio";
       el("unTargetCards").innerHTML = Array.from({ length: targetCount }, (_, i) => {
         const isStolen = unDrawAnimActive && unStolenTargetIndex === i;
+        const isRevealedHere = unDrawAnimActive && unRevealedTargetSlot === i && unRevealedTargetCard;
+        if (isRevealedHere) {
+          return cardHtml(unRevealedTargetCard, "", false, "un-revealed-target");
+        }
         return cardHtml(null, canDraw ? `onclick="drawUomoNero(${i}, this)"` : "", true, isStolen ? "un-stolen-outline" : "");
       }).join("");
 
@@ -1478,21 +1491,30 @@
       playSound("draw31", () => playTone(520, 0.08, "sine", 0));
 
       if (drawEv.drawerId === s.yourId && drawEv.card) {
+        const prevTargetCount = prevState?.uomoNeroTargetCardCount ?? s.uomoNeroTargetCardCount;
+        const slotIdx = Math.max(0, Math.min(Math.max(0, prevTargetCount - 1), Number(drawEv.targetIndex) || 0));
         unDrawAnimActive = true;
-        unDrawerPreviewCard = drawEv.card;
+        unRevealedTargetSlot = prevTargetCount > 0 ? slotIdx : null;
+        unRevealedTargetCard = prevTargetCount > 0 ? drawEv.card : null;
+        unDrawerPreviewCard = prevTargetCount > 0 ? null : drawEv.card;
         unHoldHandSnapshot = (prevState?.yourHand || []).slice();
-        unHoldTargetCount = prevState?.uomoNeroTargetCardCount ?? s.uomoNeroTargetCardCount;
+        unHoldTargetCount = prevTargetCount;
         unHoldTargetName = prevState?.uomoNeroTargetName ?? s.uomoNeroTargetName;
         unStolenTargetIndex = null;
         renderUomoNeroBoard(s, prevState);
 
         if (unDrawAnimTimer) clearTimeout(unDrawAnimTimer);
         unDrawAnimTimer = setTimeout(() => {
-          const slotRect = el("unDrawnPreviewSlot")?.getBoundingClientRect();
+          const targetEl = unRevealedTargetSlot != null ? el("unTargetCards")?.children?.[unRevealedTargetSlot] : null;
+          const fromRect = targetEl?.getBoundingClientRect() || el("unDrawnPreviewSlot")?.getBoundingClientRect();
           const handRect = el("unHandCards")?.getBoundingClientRect();
-          if (slotRect && handRect) {
-            spawnFlyingCard(cardImgSrc(drawEv.card), slotRect, { left: handRect.right - 104, top: handRect.top }, 320, "anim-draw-down");
+          if (fromRect && handRect) {
+            spawnFlyingCard(cardImgSrc(drawEv.card), fromRect, { left: handRect.right - 104, top: handRect.top }, 340, "anim-draw-down");
           }
+          unRevealedTargetSlot = null;
+          unRevealedTargetCard = null;
+          unDrawerPreviewCard = drawEv.card;
+          renderUomoNeroBoard(s, prevState);
           setTimeout(() => {
             unDrawAnimActive = false;
             unDrawerPreviewCard = null;
@@ -1503,8 +1525,8 @@
             if (state && state.game === "uomo_nero") {
               renderUomoNeroBoard(state, null);
             }
-          }, 320);
-        }, 1000);
+          }, 340);
+        }, 1050);
         return;
       }
 
@@ -1515,6 +1537,8 @@
         unDrawAnimActive = true;
         unHoldHandSnapshot = prevHand;
         unDrawerPreviewCard = null;
+        unRevealedTargetSlot = null;
+        unRevealedTargetCard = null;
         unHoldTargetCount = s.uomoNeroTargetCardCount;
         unHoldTargetName = s.uomoNeroTargetName;
         unStolenTargetIndex = null;
@@ -1647,11 +1671,13 @@
       el("turnBanner").textContent = s.phase === "playing" && cur ? (cur.id === s.yourId ? "Tocca a te" : `Turno di ${cur.name}`) : (s.lastEvent || "");
       const myPlayerForReady = s.players.find((p) => p.id === s.yourId);
       const canReadyForNext = s.phase === "round_over" && myPlayerForReady && myPlayerForReady.lives > 0;
-      el("nextRoundBtn").style.display = canReadyForNext ? "flex" : "none";
-      el("nextRoundBtn").disabled = Boolean(s.yourReady);
+      el("nextRoundBtn").style.display = s.phase === "round_over" ? "flex" : "none";
+      el("nextRoundBtn").disabled = !canReadyForNext || Boolean(s.yourReady);
       el("nextRoundBtn").textContent = s.yourReady
         ? `Pronto ✓ · ${s.roundReadyCount || 0}/${s.roundReadyRequired || 0} · ${s.roundReadyRemaining ?? 0}s`
-        : `Avvia nuova mano · ${s.roundReadyCount || 0}/${s.roundReadyRequired || 0} pronti · ${s.roundReadyRemaining ?? 20}s`;
+        : canReadyForNext
+          ? `Avvia nuova mano · ${s.roundReadyCount || 0}/${s.roundReadyRequired || 0} pronti · ${s.roundReadyRemaining ?? 20}s`
+          : `In attesa dei vivi · ${s.roundReadyCount || 0}/${s.roundReadyRequired || 0} · ${s.roundReadyRemaining ?? 20}s`;
 
       if (s.lastSoundCue === "knock") {
         playSound("knock", () => { playTone(150, 0.09, "square", 0); playTone(125, 0.12, "square", 0.14); });
@@ -1773,11 +1799,16 @@
         triggerUomoNeroDrawAnimations(s, prevState);
 
         const rankings = s.uomoNeroRankings || [];
-        el("summaryBox").innerHTML = rankings.length ? `<div class="panel stack"><strong>Ordine di uscita</strong>${rankings.map((id, i) => {
-          const pl = s.players.find((x) => x.id === id);
-          const isLoser = id === s.uomoNeroLoserId;
-          return `<div class="field-row"><span>${i + 1}° · ${pl ? pl.name : id}</span><span class="chip">${isLoser ? "Asso di Bastoni" : "Salvo"}</span></div>`;
-        }).join("")}</div>` : "";
+        const newGameBtnHtml = s.phase === "finished"
+          ? `<button type="button" id="unNewGameBtn" onclick="triggerNewLobby()">Nuova partita</button>`
+          : "";
+        el("summaryBox").innerHTML = (rankings.length || newGameBtnHtml)
+          ? `<div class="panel stack">${rankings.length ? `<strong>Ordine di uscita</strong>${rankings.map((id, i) => {
+              const pl = s.players.find((x) => x.id === id);
+              const isLoser = id === s.uomoNeroLoserId;
+              return `<div class="field-row"><span>${i + 1}° · ${pl ? pl.name : id}</span><span class="chip">${isLoser ? "Asso di Bastoni" : "Salvo"}</span></div>`;
+            }).join("")}` : ""}${newGameBtnHtml}</div>`
+          : "";
 
         if (s.phase === "finished") {
           if (s.uomoNeroLivesMode) {
