@@ -106,9 +106,17 @@
     .toast-31-box { padding: 24px 42px; border-radius: 22px; font-size: 36px; font-weight: 900; }
     .toast-31.gold .toast-31-box { background: var(--gold); color: #1b1200; box-shadow: 0 0 60px rgba(242,196,90,0.9); }
     .toast-31.red .toast-31-box { background: var(--danger); color: #fff; box-shadow: 0 0 60px rgba(224,82,82,0.85); }
+    .notice-bar {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+      z-index: 980; background: #0e261d; color: var(--text); border: 1px solid var(--gold);
+      border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 700;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .notice-bar.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
+  <div id="noticeBar" class="notice-bar"></div>
   <div id="toast31" class="toast-31"><div class="toast-31-box">31 servito</div></div>
 
   <div id="call31Overlay" class="overlay">
@@ -325,6 +333,7 @@
     let lastRoundSoundKey = "";
     let lastTrickSoundSeq = 0;
     let audioCtx = null;
+    let noticeTimer = null;
 
     const sounds = {
       knock: new Audio("/suoni/bussa.mp3"),
@@ -334,6 +343,23 @@
       reshuffle: new Audio("/suoni/mescola-mazzo.mp3"),
       draw31: new Audio("/suoni/pesca-31.mp3")
     };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showNotice(msg) {
+      const n = el("noticeBar");
+      n.textContent = msg;
+      n.classList.add("show");
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => n.classList.remove("show"), 2200);
+    }
 
     function playSound(name, fallbackFn) {
       const a = sounds[name];
@@ -406,6 +432,10 @@
 
     function showGamePicker() {
       state = null;
+      lastToastId = "";
+      lastTurnKey = "";
+      lastRoundSoundKey = "";
+      lastTrickSoundSeq = 0;
       el("appTitle").textContent = "Giochi di carte";
       el("gamePicker").style.display = "grid";
       el("authScreen").style.display = "none";
@@ -416,6 +446,7 @@
       el("endGameBtn").style.display = "none";
       el("endOverlay").classList.remove("show");
       el("call31Overlay").classList.remove("show");
+      el("specialModal").classList.remove("show");
     }
 
     function openAuth(game) {
@@ -485,10 +516,11 @@
     };
 
     el("shareBtn").onclick = async () => {
+      if (!state) return;
       const url = `${location.origin}?game=${state.game}&room=${state.code}`;
       if (navigator.share) { try { await navigator.share({ title: el("appTitle").textContent, url }); return; } catch (_) {} }
-      navigator.clipboard?.writeText(url);
-      alert("Link copiato");
+      try { await navigator.clipboard?.writeText(url); } catch (_) {}
+      showNotice("Link copiato");
     };
 
     el("startBtn").onclick = () => socket.emit("game:start");
@@ -515,17 +547,19 @@
     function cardHtml(c, clickAttr = "", isBack = false) {
       const cls = clickAttr ? "clickable" : "";
       if (isBack) return `<div class="${cls}" ${clickAttr}><img src="/carte/bg.jpg" class="card-img" alt="Retro" /></div>`;
-      return `<div class="${cls}" ${clickAttr}><img src="/carte/${c.fileCode || c.num}${SUIT_FILE[c.suit] || "d"}.jpg" class="card-img" alt="${c.label} ${c.suit}" /></div>`;
+      const code = `${escapeHtml(c.fileCode || c.num)}${SUIT_FILE[c.suit] || "d"}`;
+      const alt = escapeHtml(`${c.label} ${c.suit}`);
+      return `<div class="${cls}" ${clickAttr}><img src="/carte/${code}.jpg" class="card-img" alt="${alt}" /></div>`;
     }
 
     function calc31(hand) {
       if (!hand || !hand.length) return 0;
       const t = { Denari: 0, Coppe: 0, Spade: 0, Bastoni: 0 };
-      for (const c of hand) t[c.suit] += Number(c.value) || 0;
+      for (const c of hand) t[c.suit] = (t[c.suit] || 0) + (Number(c.value) || 0);
       return Math.max(...Object.values(t));
     }
 
-    socket.on("error:msg", (m) => alert(m));
+    socket.on("error:msg", (m) => showNotice(m));
     socket.on("timer:tick", ({ active, seconds }) => {
       el("timerChip").style.display = active ? "inline-block" : "none";
       el("timerChip").textContent = `${seconds} sec`;
@@ -542,6 +576,8 @@
       el("endGameBtn").style.display = s.phase !== "lobby" ? "inline-flex" : "none";
 
       if (s.phase === "lobby") {
+        el("specialModal").classList.remove("show");
+        el("call31Overlay").classList.remove("show");
         el("lobbyScreen").style.display = "flex";
         el("gameScreen").style.display = "none";
         el("lobbyCode").textContent = s.code;
@@ -556,7 +592,7 @@
           if (s.scommessaSettings.leaderFollowsTrick) parts.push("guida chi prende");
         }
         el("lobbySummary").textContent = parts.join(" · ");
-        el("lobbyPlayers").innerHTML = s.players.map((p) => `<div class="p-card"><strong>${p.name}</strong><div class="mini-badges"><span class="mini-badge">${p.isBot ? "Bot" : "Giocatore"}</span><span class="mini-badge">♥ ${p.lives}</span></div></div>`).join("");
+        el("lobbyPlayers").innerHTML = s.players.map((p) => `<div class="p-card"><strong>${escapeHtml(p.name)}</strong><div class="mini-badges"><span class="mini-badge">${p.isBot ? "Bot" : "Giocatore"}</span><span class="mini-badge">♥ ${p.lives}</span></div></div>`).join("");
         return;
       }
 
@@ -631,7 +667,7 @@
           badges.push(`<span class="mini-badge">Prese ${p.tricks || 0}</span>`);
           badges.push(`<span class="mini-badge">Scommessa ${p.bid ?? "-"}</span>`);
         }
-        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""}"><strong>${p.name}${p.isBot ? " · bot" : ""}</strong><div class="mini-badges">${badges.join("")}</div></div>`;
+        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""}"><strong>${escapeHtml(p.name)}${p.isBot ? " · bot" : ""}</strong><div class="mini-badges">${badges.join("")}</div></div>`;
       }).join("");
 
       if (s.game === "31") {
@@ -639,7 +675,7 @@
         el("tableScommessa").style.display = "none";
         const score = calc31(s.yourHand);
         el("hudPrimary").textContent = `${score} pt`;
-        el("call31Overlay").classList.toggle("show", s.phase === "playing" && score === 31);
+        el("call31Overlay").classList.toggle("show", s.phase === "playing" && score === 31 && me && me.lives > 0);
         el("endFrom31Btn").style.display = isHost ? "inline-flex" : "none";
         if (s.thirtyOneEvent && s.thirtyOneEvent.id !== lastToastId) {
           lastToastId = s.thirtyOneEvent.id;
@@ -654,7 +690,7 @@
         el("hand31").innerHTML = (s.yourHand || []).map((c, i) => cardHtml(c, isMyTurn && hasDrawn ? `onclick="socket.emit('turn:discard',{index:${i}})"` : "", false)).join("");
         el("drawn31Wrap").style.display = hasDrawn ? "block" : "none";
         if (hasDrawn) el("drawn31").innerHTML = cardHtml(s.drawnCard, `onclick="socket.emit('turn:discard',{index:'drawn'})"`, false);
-        el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel ${r.lostLife ? "loser" : ""}"><div class="row" style="justify-content:space-between"><strong>${r.name} — ${r.score} pt — ♥ ${r.lives}</strong>${r.lostLife ? `<span class="mini-badge loss">-1 vita</span>` : ""}</div><div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
+        el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel ${r.lostLife ? "loser" : ""}"><div class="row" style="justify-content:space-between"><strong>${escapeHtml(r.name)} — ${r.score} pt — ♥ ${r.lives}</strong>${r.lostLife ? `<span class="mini-badge loss">-1 vita</span>` : ""}</div><div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
       } else {
         el("table31").style.display = "none";
         el("tableScommessa").style.display = "flex";
@@ -677,7 +713,7 @@
         if (isHeadRound) {
           el("centerLabel").textContent = "Tavolo";
           const others = s.players.filter((p) => p.lives > 0 && p.id !== s.yourId);
-          el("trickCards").innerHTML = others.map((o) => `<div><div class="muted">${o.name}</div>${o.headCard ? cardHtml(o.headCard) : cardHtml(null, "", true)}</div>`).join("");
+          el("trickCards").innerHTML = others.map((o) => `<div><div class="muted">${escapeHtml(o.name)}</div>${o.headCard ? cardHtml(o.headCard) : cardHtml(null, "", true)}</div>`).join("");
           el("headBar").style.display = "flex";
           el("handScommessaWrap").style.display = "none";
           const revealed = s.headRevealed && s.yourHeadCard;
@@ -686,7 +722,7 @@
           el("headNoBtn").disabled = Boolean(me.headChoice);
         } else {
           el("centerLabel").textContent = "Tavolo";
-          el("trickCards").innerHTML = (s.trickPlays || []).map((tp) => `<div><div class="muted">${tp.playerName}</div>${cardHtml(tp.card)}</div>`).join("");
+          el("trickCards").innerHTML = (s.trickPlays || []).map((tp) => `<div><div class="muted">${escapeHtml(tp.playerName)}</div>${cardHtml(tp.card)}</div>`).join("");
           el("headBar").style.display = "none";
           el("handScommessaWrap").style.display = "block";
           const canPlay = s.phase === "playing" && isMyTurn && !s.pendingSpecial;
@@ -694,7 +730,7 @@
         }
 
         const sum = s.scommessaSummary;
-        el("summaryBox").innerHTML = sum ? sum.rows.map((r) => `<div class="panel ${r.lost ? "loser" : ""}"><div class="row" style="justify-content:space-between"><strong>${r.name} — ♥ ${r.lives}</strong>${r.lost ? `<span class="mini-badge loss">-${r.lost} vita</span>` : ""}</div>${r.card ? `<div class="cards">${cardHtml(r.card)}</div>` : ""}</div>`).join("") : "";
+        el("summaryBox").innerHTML = sum ? sum.rows.map((r) => `<div class="panel ${r.lost ? "loser" : ""}"><div class="row" style="justify-content:space-between"><strong>${escapeHtml(r.name)} — ♥ ${r.lives}</strong>${r.lost ? `<span class="mini-badge loss">-${r.lost} vita</span>` : ""}</div>${r.card ? `<div class="cards">${cardHtml(r.card)}</div>` : ""}</div>`).join("") : "";
       }
     });
   </script>
