@@ -5,48 +5,82 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>31 Napoletano Online</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0f3d2e; color: #f4f7f5; margin: 0; padding: 14px; }
-    .box { position: relative; max-width: 860px; margin: 0 auto; background: rgba(0,0,0,0.34); border-radius: 14px; padding: 16px; }
-    input, button { padding: 10px 12px; border-radius: 8px; border: 0; font-size: 15px; }
-    button { background: #e6b84c; color: #15221c; font-weight: 700; cursor: pointer; }
-    button.danger { background: #c93b3b; color: #fff; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; align-items: center; }
+    :root {
+      --felt-1: #14533c;
+      --felt-2: #0a281d;
+      --gold: #f0c259;
+      --danger: #d64545;
+      --panel: rgba(7, 20, 15, 0.72);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 25%, var(--felt-1), var(--felt-2) 78%);
+      color: #f4f7f5;
+      margin: 0;
+      min-height: 100vh;
+      padding: 14px;
+    }
+    .box {
+      position: relative;
+      max-width: 920px;
+      margin: 0 auto;
+      background: var(--panel);
+      border: 1px solid rgba(240, 194, 89, 0.28);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+    }
+    h2 { margin: 0 0 12px; letter-spacing: 0.4px; color: var(--gold); }
+    input, button { padding: 10px 13px; border-radius: 10px; border: 0; font-size: 15px; }
+    input { background: rgba(255,255,255,0.92); color: #122019; }
+    button { background: linear-gradient(180deg, #f6cf70, #dfa52f); color: #15221c; font-weight: 800; cursor: pointer; }
+    button.danger { background: linear-gradient(180deg, #e55b5b, var(--danger)); color: #fff; }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
+    .pill { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.12); padding: 6px 11px; border-radius: 999px; font-size: 13px; }
+    .pill.active-turn { background: var(--gold); color: #14211a; font-weight: 800; box-shadow: 0 0 16px rgba(240, 194, 89, 0.55); }
+    .pill.knocked { border-color: #ff7373; background: rgba(214, 69, 69, 0.35); }
+    .timer-pill { background: #d97706; color: #fff; font-weight: 800; }
+    .score-pill { background: #1e825e; color: #fff; font-weight: 900; font-size: 15px; border-color: rgba(255,255,255,0.3); }
+    .turn-banner { padding: 12px 15px; border-radius: 12px; font-weight: 700; margin: 12px 0; background: rgba(255,255,255,0.09); border-left: 5px solid #94a3b8; }
+    .turn-banner.mine { background: rgba(240, 194, 89, 0.22); border-left-color: var(--gold); color: #fff7d6; }
+    .turn-banner.knock-alert { background: rgba(214, 69, 69, 0.34); border-left-color: #ff7373; }
+    .table-felt {
+      background: radial-gradient(circle at center, rgba(28, 114, 82, 0.55), rgba(8, 39, 28, 0.85));
+      border: 2px solid rgba(240, 194, 89, 0.25);
+      border-radius: 18px;
+      padding: 16px;
+      margin: 12px 0;
+    }
+    .table-grid { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
     .cards { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
-    .card-img { width: 86px; height: 136px; object-fit: cover; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.45); background: #f8f3e3; transition: transform 0.15s ease, outline 0.15s ease; }
+    .card-img { width: 92px; height: 146px; object-fit: cover; border-radius: 11px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55); background: #f8f3e3; transition: transform 0.16s ease, box-shadow 0.16s ease; }
     .clickable { cursor: pointer; }
-    .clickable:hover .card-img { transform: translateY(-7px); outline: 3px solid #e6b84c; }
-    .pill { background: rgba(255,255,255,0.14); padding: 6px 10px; border-radius: 999px; font-size: 13px; }
-    .pill.active-turn { background: #e6b84c; color: #15221c; font-weight: 800; }
-    .pill.knocked { border: 2px solid #ff6b6b; }
-    .timer-pill { background: #d97706; color: #fff; font-weight: 700; }
-    .score-pill { background: #1d6f52; color: #fff; font-weight: 800; font-size: 15px; }
-    .turn-banner { padding: 12px 14px; border-radius: 10px; font-weight: 700; margin: 10px 0; background: rgba(255,255,255,0.12); border-left: 5px solid #94a3b8; }
-    .turn-banner.mine { background: rgba(230,184,76,0.22); border-left-color: #e6b84c; color: #fff7d6; }
-    .turn-banner.knock-alert { background: rgba(201,59,59,0.32); border-left-color: #ff6b6b; }
-    .table-grid { display: flex; gap: 24px; flex-wrap: wrap; margin: 12px 0; }
-    .shake { animation: tableShake 0.48s ease; box-shadow: 0 0 0 4px rgba(255,107,107,0.85); }
+    .clickable:hover .card-img { transform: translateY(-9px) scale(1.02); box-shadow: 0 12px 24px rgba(240, 194, 89, 0.45); }
+    .shake { animation: tableShake 0.52s ease; box-shadow: 0 0 0 5px rgba(255, 115, 115, 0.9), 0 20px 50px rgba(0,0,0,0.65); }
     @keyframes tableShake {
       0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-8px); }
-      40% { transform: translateX(8px); }
-      60% { transform: translateX(-6px); }
-      80% { transform: translateX(6px); }
+      20% { transform: translateX(-9px); }
+      40% { transform: translateX(9px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(7px); }
     }
-    .showdown-box { margin-top: 14px; padding: 14px; border-radius: 12px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.2); }
-    .reveal-player { padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.08); margin-bottom: 10px; }
-    .reveal-player.loser { border: 2px solid #ff6b6b; background: rgba(201,59,59,0.22); }
+    .showdown-box { margin-top: 16px; padding: 14px; border-radius: 14px; background: rgba(0,0,0,0.48); border: 1px solid rgba(240, 194, 89, 0.35); }
+    .reveal-player { padding: 11px; border-radius: 12px; background: rgba(255,255,255,0.08); margin-bottom: 10px; }
+    .reveal-player.loser { border: 2px solid #ff7373; background: rgba(214, 69, 69, 0.26); }
     .overlay-31 {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 999;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.82); z-index: 999;
       display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; text-align: center;
     }
     .overlay-31.show { display: flex; }
-    .btn-31-big { font-size: 32px; padding: 22px 42px; border-radius: 18px; background: #ffd15c; color: #1a1200; box-shadow: 0 0 36px rgba(255,209,92,0.85); }
+    .btn-31-big { font-size: 32px; padding: 22px 42px; border-radius: 18px; background: #ffd15c; color: #1a1200; box-shadow: 0 0 40px rgba(255, 209, 92, 0.9); }
   </style>
 </head>
 <body>
   <div id="overlay31" class="overlay-31">
-    <div style="font-size: 24px; font-weight: 800;">HAI 31 IN MANO!</div>
+    <div style="font-size: 26px; font-weight: 900; color: #ffd15c;">HAI 31 IN MANO!</div>
     <button id="call31OverlayBtn" class="btn-31-big">CHIAMA 31</button>
     <button id="endFrom31Btn" class="danger" style="display:none">Termina partita</button>
   </div>
@@ -69,7 +103,7 @@
       <div class="row">
         <span class="pill" id="roomCodePill"></span>
         <span class="pill" id="phasePill"></span>
-        <span class="pill score-pill" id="myScorePill">Punti: 0</span>
+        <span class="pill score-pill" id="myScorePill">Punti live: 0</span>
         <span class="pill timer-pill" id="timerPill" style="display:none"></span>
         <span class="pill" id="eventPill"></span>
       </div>
@@ -91,18 +125,19 @@
 
       <div id="playersRow" class="row"></div>
 
-      <div class="row">
-        <button id="knockBtn">Bussa</button>
-      </div>
-
-      <div class="table-grid">
-        <div>
-          <strong>Mazzo coperto (clicca per pescare):</strong>
-          <div id="deckSlot" class="cards"></div>
-        </div>
-        <div>
-          <strong>Scarto in cima (clicca per pescare):</strong>
-          <div id="discardSlot" class="cards"></div>
+      <div class="table-felt">
+        <div class="table-grid">
+          <div>
+            <strong>Mazzo coperto (clicca per pescare)</strong>
+            <div id="deckSlot" class="cards"></div>
+          </div>
+          <div>
+            <strong>Scarto in cima (clicca per pescare)</strong>
+            <div id="discardSlot" class="cards"></div>
+          </div>
+          <div style="align-self:center">
+            <button id="knockBtn">Bussa</button>
+          </div>
         </div>
       </div>
 
@@ -130,6 +165,7 @@
     let settingsInitialized = false;
     let lastTurnKey = "";
     let audioCtx = null;
+    const knockAudio = new Audio("/suoni/bussa.mp3");
 
     const SUIT_FILE = { Denari: "d", Coppe: "c", Spade: "s", Bastoni: "b" };
     const el = (id) => document.getElementById(id);
@@ -155,11 +191,17 @@
       } catch (_) {}
     }
 
-    function playSoundCue(cue) {
-      if (cue === "knock") {
-        // Doppio colpo secco tipo bussata sul legno
+    function playKnockSound() {
+      knockAudio.currentTime = 0;
+      knockAudio.play().catch(() => {
         playTone(150, 0.09, "square", 0);
         playTone(125, 0.12, "square", 0.14);
+      });
+    }
+
+    function playSoundCue(cue) {
+      if (cue === "knock") {
+        playKnockSound();
       } else if (cue === "your_turn") {
         playTone(660, 0.11, "sine", 0);
         playTone(880, 0.14, "sine", 0.1);
@@ -179,10 +221,13 @@
       box.classList.add("shake");
     }
 
-    function calcHandScore(hand) {
-      if (!hand || !hand.length) return 0;
+    function calcHandScore(hand, drawnCard = null) {
+      const cards = [...(hand || []), ...(drawnCard ? [drawnCard] : [])];
+      if (!cards.length) return 0;
       const totals = { Denari: 0, Coppe: 0, Spade: 0, Bastoni: 0 };
-      for (const c of hand) totals[c.suit] += c.value;
+      for (const c of cards) {
+        if (c && c.suit) totals[c.suit] = (totals[c.suit] || 0) + (Number(c.value) || 0);
+      }
       return Math.max(...Object.values(totals));
     }
 
@@ -250,8 +295,10 @@
       el("eventPill").textContent = s.lastEvent || "";
       renderTimer(s.phase === "playing" && s.turnTimerSetting > 0, s.turnRemaining);
 
-      const myScore = calcHandScore(s.yourHand);
-      el("myScorePill").textContent = `Punti: ${myScore}`;
+      const baseScore = calcHandScore(s.yourHand);
+      el("myScorePill").textContent = s.drawnCard
+        ? `Punti mano: ${baseScore} (pescata: ${s.drawnCard.value} ${s.drawnCard.suit})`
+        : `Punti live: ${baseScore}`;
 
       const isHost = s.hostId === s.yourId;
       el("hostSettings").style.display = isHost && s.phase === "lobby" ? "flex" : "none";
@@ -273,17 +320,17 @@
       const isMyTurn = s.phase === "playing" && currentPlayer && currentPlayer.id === s.yourId;
       const hasDrawn = Boolean(s.drawnCard);
 
-      // Sovrimpressione 31: solo quando hai 31, blocca tutto tranne Termina partita
-      const has31 = s.phase === "playing" && myScore === 31;
+      const has31 = s.phase === "playing" && baseScore === 31;
       el("overlay31").classList.toggle("show", has31);
       el("endFrom31Btn").style.display = isHost ? "inline-block" : "none";
 
-      // Banner turno / primo turno / bussata
       const banner = el("turnBanner");
       banner.className = "turn-banner";
       if (s.phase === "playing" && currentPlayer) {
         const firstTag = s.turnCountInHand === 1 ? " (PRIMO TURNO)" : "";
-        const knockTag = s.knockerId ? " — ULTIMO GIRO DOPO BUSSATA!" : "";
+        const knockTag = s.knockerId
+          ? ` — ULTIMO GIRO (restano ${s.remainingTurnsAfterKnock} turni)`
+          : "";
         if (isMyTurn) {
           banner.classList.add("mine");
           banner.textContent = `TOCCA A TE${firstTag}${knockTag}: ${hasDrawn ? "scegli una carta da scartare" : "clicca sul mazzo o sugli scarti, oppure bussa"}`;
@@ -295,7 +342,6 @@
         banner.textContent = s.lastEvent || "In attesa...";
       }
 
-      // Effetti sonori e visivi
       if (s.lastSoundCue === "knock") {
         triggerTableShake();
         playSoundCue("knock");
@@ -342,7 +388,6 @@
         el("drawnBox").style.display = "none";
       }
 
-      // Showdown a fine mano / partita
       if (s.revealedHands && s.revealedHands.length > 0) {
         el("showdownBox").style.display = "block";
         el("showdownList").innerHTML = s.revealedHands.map((rp) => `
