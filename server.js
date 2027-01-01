@@ -475,7 +475,10 @@ function handleUomoNeroDiscard(room, playerId, cardIndex) {
 
   const groups = getUomoNeroDiscardGroups(p.hand);
   const group = groups.find((g) => g.indices.includes(idx));
-  if (!group) return socket.emit?.("error:msg", "Puoi scartare solo un Asso (non di Bastoni) o una coppia.");
+  if (!group) {
+    if (!p.isBot) io.to(playerId).emit("error:msg", "Puoi scartare solo un Asso (non di Bastoni) o una coppia.");
+    return;
+  }
 
   const removeSet = new Set(group.indices);
   room.discard.push(...group.cards);
@@ -526,6 +529,7 @@ function handleUomoNeroDraw(room, playerId, targetCardIndex) {
     drawerName: cur.name,
     targetId: target.id,
     targetName: target.name,
+    targetIndex: pickIdx,
     card: drawnCard,
     destIndex: cur.hand.length - 1
   };
