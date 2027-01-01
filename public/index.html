@@ -198,6 +198,34 @@
       box-shadow: 0 14px 32px rgba(0,0,0,0.6);
     }
 
+    .p-card.eliminated {
+      background: linear-gradient(135deg, rgba(125, 22, 28, 0.88), rgba(65, 12, 18, 0.96)) !important;
+      border: 1px solid rgba(255, 91, 102, 0.9) !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 35, 50, 0.18), 0 0 14px rgba(180, 20, 35, 0.18);
+      opacity: 0.82;
+    }
+    .mini-badge.eliminated-badge {
+      color: #fff;
+      background: #a51f2b;
+      border: 1px solid #ff7b83;
+      font-weight: 900;
+      letter-spacing: .04em;
+    }
+    #nextRoundBtn {
+      width: 100%;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      font-weight: 850;
+      min-height: 48px;
+      margin: 12px 0;
+    }
+    #nextRoundBtn:disabled {
+      opacity: .72;
+      cursor: default;
+      filter: saturate(.75);
+    }
+
     @keyframes lifeLossFlash {
       0% { opacity: 0; }
       18% { opacity: 0.62; }
@@ -1133,12 +1161,13 @@
           const pIsHost = p.id === s.hostId;
           const canTransfer = isHost && !pIsHost && !p.isBot;
           return `
-            <div class="p-card ${pIsHost ? "host-card" : ""}">
+            <div class="p-card ${pIsHost ? "host-card" : ""} ${p.lives <= 0 ? "eliminated" : ""}">
               ${playerNameHtml(p, s.hostId)}
               <div class="mini-badges">
                 ${pIsHost ? `<span class="mini-badge host">${CROWN_ICON} Host</span>` : ""}
                 <span class="mini-badge ${p.isBot ? "bot" : ""}">${p.isBot ? `${BOT_ICON} Bot` : "Giocatore"}</span>
                 <span class="mini-badge">♥ ${p.lives}</span>
+                ${p.lives <= 0 ? `<span class="mini-badge eliminated-badge">ELIMINATO</span>` : ""}
               </div>
               ${canTransfer ? `<button type="button" class="transfer-btn" onclick="transferHost('${p.id}')">Assegna host</button>` : ""}
             </div>
@@ -1163,7 +1192,19 @@
       el("mainShell").classList.toggle("my-turn-glow", Boolean(isMyTurn));
       el("turnBanner").classList.toggle("my-turn", Boolean(isMyTurn));
       el("turnBanner").textContent = s.phase === "playing" && cur ? (cur.id === s.yourId ? "Tocca a te" : `Turno di ${cur.name}`) : (s.lastEvent || "");
-      el("nextRoundBtn").style.display = isHost && s.phase === "round_over" ? "flex" : "none";
+      const myPlayerForReady = s.players.find((p) => p.id === s.yourId);
+      const isAliveForReady = Boolean(myPlayerForReady && myPlayerForReady.lives > 0);
+      const readyIds = s.roundReadyIds || [];
+      const alreadyReady = readyIds.includes(s.yourId);
+      const readyCount = Number(s.roundReadyCount || 0);
+      const aliveCount = Number(s.roundAliveCount || s.players.filter((p) => p.lives > 0).length);
+      const secondsLeft = Math.max(0, Number(s.nextHandRemaining || 0));
+      const nextBtn = el("nextRoundBtn");
+      nextBtn.style.display = s.phase === "round_over" && isAliveForReady ? "flex" : "none";
+      nextBtn.disabled = alreadyReady;
+      nextBtn.textContent = alreadyReady
+        ? `✓ Confermato · ${readyCount}/${aliveCount} pronti · ${secondsLeft}s`
+        : `Prossima mano · ${readyCount}/${aliveCount} pronti · ${secondsLeft}s`;
 
       if (s.lastSoundCue === "knock") {
         playSound("knock", () => { playTone(150, 0.09, "square", 0); playTone(125, 0.12, "square", 0.14); });
@@ -1229,7 +1270,8 @@
           badges.push(`<span class="mini-badge">Prese ${p.tricks || 0}</span>`);
           badges.push(`<span class="mini-badge">Scommessa ${p.bid ?? "-"}</span>`);
         }
-        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div></div>`;
+        if (p.lives <= 0) badges.push(`<span class="mini-badge eliminated-badge">ELIMINATO</span>`);
+        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""} ${p.lives <= 0 ? "eliminated" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div></div>`;
       }).join("");
 
       const isFinished = s.phase === "finished" && Boolean(s.winnerId);
