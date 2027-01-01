@@ -246,4 +246,813 @@ function broadcastRoom(room) {
     const lostMap = room.lastLostByPlayer || {};
     state.yourLostLives = lostMap[p.id] || 0;
 
-    const pendSpec = room.pending
+    const pendSpec = room.pendingSpecial && room.pendingSpecial.playerId === p.id ? room.pendingSpecial : null;
+    io.to(p.id).emit("room:state", {
+      ...state,
+      yourId: p.id,
+      drawnCard: room.pendingDraw && room.pendingDraw.playerId === p.id ? room.pendingDraw.card : null,
+      pendingSpecial: pendSpec ? { index: pendSpec.index, card: pendSpec.card } : null
+    });
+  }
+  room.lastSoundCue = null;
+}
+
+function startTurnTimer(room) {
+  if (room.timerInterval) {
+    clearInterval(room.timerInterval);
+    room.timerInterval = null;
+  }
+  const activePhase = room.game === "31"
+    ? room.phase === "playing"
+    : ["bidding", "playing", "head_decision"].includes(room.phase);
+  if (!activePhase || !room.timerEnabled || room.turnTimerSetting <= 0) {
+    room.turnRemaining = 0;
+    io.to(room.code).emit("timer:tick", { active: false, seconds: 0 });
+    return;
+  }
+  let remaining = room.turnTimerSetting;
+  room.turnRemaining = remaining;
+  io.to(room.code).emit("timer:tick", { active: true, seconds: remaining });
+  room.timerInterval = setInterval(() => {
+    remaining -= 1;
+    room.turnRemaining = Math.max(0, remaining);
+    io.to(room.code).emit("timer:tick", { active: true, seconds: room.turnRemaining });
+    if (remaining <= 0) {
+      clearInterval(room.timerInterval);
+      room.timerInterval = null;
+      handleTimeout(room);
+    }
+  }, 1000);
+}
+
+function handleTimeout(room) {
+  if (room.game === "31") {
+    const current = room.players[room.turnIndex];
+    if (!current || current.isBot || room.phase !== "playing") return;
+    if (room.pendingDraw && room.pendingDraw.playerId === current.id) {
+      room.discard.push(room.pendingDraw.card);
+      room.pendingDraw = null;
+    } else if (ensureDeck31(room)) {
+      room.discard.push(room.deck.pop());
+    }
+    advanceTurn31(room);
+    return;
+  }
+  const current = room.players[room.turnIndex];
+  if (!current || current.isBot) return;
+  if (room.phase === "bidding") submitBidScommessa(room, current.id, 0);
+  else if (room.phase === "playing") {
+    const idx = room.pendingSpecial && room.pendingSpecial.playerId === current.id ? room.pendingSpecial.index : 0;
+    room.pendingSpecial = null;
+    playCardScommessa(room, current.id, idx, "max");
+  } else if (room.phase === "head_decision") submitHeadChoice(room, current.id, "no");
+}
+
+function resetRoomToLobby(room) {
+  clearRoomTimers(room);
+  room.phase = "lobby";
+  room.handNumber = 0;
+  room.turnCountInHand = 0;
+  room.turnIndex = 0;
+  room.cardsPerHand = null;
+  room.prevCards = null;
+  room.scaleDir = -1;
+  room.dealerIndex = 0;
+  room.handLeadIndex = 0;
+  room.trickLeadIndex = 0;
+  room.pendingDraw = null;
+  room.pendingSpecial = null;
+  room.trickPlays = [];
+  room.trickNumber = 0;
+  room.scommessaSummary = null;
+  room.knockerId = null;
+  room.remainingTurnsAfterKnock = null;
+  room.thirtyOneEvent = null;
+  room.lastLoserIds = [];
+  room.lastLostByPlayer = {};
+  room.lastEvent = "Sala d'attesa.";
+  for (const p of room.players) {
+    p.hand = [];
+    p.lives = room.livesSetting;
+    p.bid = null;
+    p.tricks = 0;
+    p.headChoice = null;
+  }
+  io.to(room.code).emit("timer:tick", { active: false, seconds: 0 });
+}
+
+function removePlayerFromRoom(socket) {
+  const code = socket.data.roomCode;
+  if (!code) return;
+  const room = rooms.get(code);
+  socket.leave(code);
+  socket.data.roomCode = null;
+  if (!room) return;
+
+  room.players = room.players.filter((p) => p.id !== socket.id);
+  const humans = room.players.filter((p) => !p.isBot);
+  if (humans.length === 0) {
+    clearRoomTimers(room);
+    rooms.delete(code);
+    return;
+  }
+  if (room.hostId === socket.id) {
+    room.hostId = humans[0].id;
+  }
+  if (room.phase === "lobby") {
+    syncBotsToCapacity(room, room.botCountSetting);
+    broadcastRoom(room);
+  } else {
+    resetRoomToLobby(room);
+    broadcastRoom(room);
+  }
+}
+
+/* ==================== LOGICA 31 ==================== */
+function startHand31(room) {
+  clearRoomTimers(room);
+  const alive = activePlayers(room);
+  if (alive.length <= 1) {
+    room.phase = "finished";
+    room.lastEvent = alive[0] ? `Vince ${alive[0].name}.` : "Partita terminata.";
+    broadcastRoom(room);
+    return;
+  }
+  room.handNumber += 1;
+  room.turnCountInHand = 1;
+  room.lastLoserIds = [];
+  room.lastLostByPlayer = {};
+  room.thirtyOneEvent = null;
+  room.deck = createDeck();
+  room.discard = [];
+  room.pendingDraw = null;
+  room.knockerId = null;
+  room.remainingTurnsAfterKnock = null;
+  room.phase = "playing";
+  room.lastSoundCue = "deal";
+  for (const p of room.players) p.hand = p.lives > 0 ? [room.deck.pop(), room.deck.pop(), room.deck.pop()] : [];
+  if (room.deck.length === 0) reshuffleDiscard31(room, false);
+  if (room.deck.length > 0) room.discard.push(room.deck.pop());
+  room.turnIndex = room.players.findIndex((p) => p.lives > 0);
+  room.lastEvent = `Mano ${room.handNumber} · Primo turno: ${room.players[room.turnIndex].name}.`;
+  const thirtyOnes = alive.filter((p) => handScore31(p.hand) === 31);
+  if (thirtyOnes.length > 0) return resolveThirtyOne31(room, thirtyOnes);
+  broadcastRoom(room);
+  startTurnTimer(room);
+  scheduleBot31(room);
+}
+
+function resolveThirtyOne31(room, winners) {
+  clearRoomTimers(room);
+  const names = winners.map((w) => w.name).join(", ");
+  const verb = winners.length === 1 ? "ha fatto 31" : "hanno fatto 31";
+  const losers = [];
+  const lostMap = {};
+  for (const p of room.players) {
+    if (p.lives > 0 && !winners.some((w) => w.id === p.id)) {
+      p.lives -= 1;
+      losers.push(p.id);
+      lostMap[p.id] = 1;
+    }
+  }
+  room.lastLoserIds = losers;
+  room.lastLostByPlayer = lostMap;
+  room.thirtyOneEvent = { id: `${Date.now()}-${crypto.randomInt(1e5)}`, winnerIds: winners.map((w) => w.id) };
+  room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
+  room.lastEvent = `${names} ${verb}.`;
+  room.lastSoundCue = "round_end";
+  broadcastRoom(room);
+}
+
+function resolveKnock31(room) {
+  clearRoomTimers(room);
+  const alive = activePlayers(room);
+  const scores = alive.map((p) => ({ p, score: handScore31(p.hand) }));
+  const minScore = Math.min(...scores.map((s) => s.score));
+  const losers = scores.filter((s) => s.score === minScore).map((s) => s.p);
+  const lostMap = {};
+  for (const l of losers) { l.lives -= 1; lostMap[l.id] = 1; }
+  room.lastLoserIds = losers.map((l) => l.id);
+  room.lastLostByPlayer = lostMap;
+  room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
+  room.lastEvent = `Fine mano · Perde una vita ${losers.map((l) => l.name).join(", ")}.`;
+  room.lastSoundCue = "round_end";
+  broadcastRoom(room);
+}
+
+function advanceTurn31(room) {
+  if (room.knockerId) {
+    room.remainingTurnsAfterKnock -= 1;
+    if (room.remainingTurnsAfterKnock <= 0) return resolveKnock31(room);
+  }
+  room.turnIndex = nextAliveIndex(room, room.turnIndex);
+  room.turnCountInHand += 1;
+  broadcastRoom(room);
+  startTurnTimer(room);
+  scheduleBot31(room);
+}
+
+function scheduleBot31(room) {
+  if (room.phase !== "playing") return;
+  const p = room.players[room.turnIndex];
+  if (!p || !p.isBot || p.lives <= 0) return;
+  room.botTimeout = setTimeout(() => {
+    if (room.phase !== "playing") return;
+    const cur = room.players[room.turnIndex];
+    if (!cur || cur.id !== p.id) return;
+    const score = handScore31(cur.hand);
+    if (score === 31) return resolveThirtyOne31(room, [cur]);
+    if (!room.knockerId && room.turnCountInHand > activePlayers(room).length && score >= 24) {
+      room.knockerId = cur.id;
+      room.remainingTurnsAfterKnock = Math.max(0, activePlayers(room).length - 1);
+      room.lastEvent = `${cur.name} ha bussato.`;
+      room.lastSoundCue = "knock";
+      return advanceTurn31(room);
+    }
+    const topDiscard = room.discard[room.discard.length - 1];
+    let drawn;
+    if (topDiscard && bestSuitPotential31([...cur.hand, topDiscard]) > bestSuitPotential31(cur.hand) + 4) {
+      drawn = room.discard.pop();
+      room.lastEvent = `${cur.name} ha pescato dagli scarti.`;
+    } else {
+      if (!ensureDeck31(room)) return advanceTurn31(room);
+      drawn = room.deck.pop();
+      room.lastEvent = `${cur.name} ha pescato dal mazzo.`;
+    }
+    const pool = [...cur.hand, drawn];
+    let bestIdx = 0;
+    let bestVal = -1;
+    for (let i = 0; i < pool.length; i++) {
+      const rem = pool.filter((_, idx) => idx !== i);
+      const val = handScore31(rem) * 2 + bestSuitPotential31(rem) * 0.35;
+      if (val > bestVal) { bestVal = val; bestIdx = i; }
+    }
+    room.discard.push(pool.splice(bestIdx, 1)[0]);
+    cur.hand = pool;
+    if (handScore31(cur.hand) === 31) return resolveThirtyOne31(room, [cur]);
+    advanceTurn31(room);
+  }, 900);
+}
+
+/* ==================== LOGICA SCOMMESSA ==================== */
+function startHandScommessa(room) {
+  clearRoomTimers(room);
+  const alive = activePlayers(room);
+  if (alive.length <= 1) {
+    room.phase = "finished";
+    room.lastEvent = alive[0] ? `Vince ${alive[0].name}.` : "Partita terminata.";
+    broadcastRoom(room);
+    return;
+  }
+
+  room.handNumber += 1;
+  room.scommessaSummary = null;
+  room.lastLostByPlayer = {};
+  room.lastTrickWinnerId = null;
+  room.trickPlays = [];
+  room.trickNumber = 0;
+  room.pendingSpecial = null;
+  room.lastSoundCue = "deal";
+
+  const initialN = alive.length;
+  if (!room.cardsPerHand) {
+    room.cardsPerHand = initialN;
+    room.scaleDir = -1;
+    room.dealerIndex = room.players.findIndex((p) => p.lives > 0);
+  } else {
+    room.dealerIndex = nextAliveIndex(room, room.dealerIndex ?? 0);
+    if (room.scommessaSettings.ladderBounce) {
+      if (room.scaleDir === -1) {
+        room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : 2;
+        if (room.prevCards === 1) room.scaleDir = 1;
+      } else {
+        room.cardsPerHand += 1;
+        if (room.cardsPerHand >= initialN) {
+          room.cardsPerHand = initialN;
+          room.scaleDir = -1;
+        }
+      }
+    } else {
+      room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : 1;
+    }
+  }
+  room.prevCards = room.cardsPerHand;
+  room.handLeadIndex = room.dealerIndex;
+  room.trickLeadIndex = room.handLeadIndex;
+
+  const deck = createDeck();
+  for (const p of room.players) {
+    p.bid = null;
+    p.tricks = 0;
+    p.headChoice = null;
+    p.hand = p.lives > 0 ? deck.splice(0, room.cardsPerHand) : [];
+  }
+
+  if (room.cardsPerHand === 1) {
+    room.phase = "head_decision";
+    room.turnIndex = room.handLeadIndex;
+    room.lastEvent = `Mano ${room.handNumber} · Carta in testa`;
+    broadcastRoom(room);
+    startTurnTimer(room);
+    scheduleBotHeadDecisions(room);
+  } else {
+    room.phase = "bidding";
+    room.bidOrder = [];
+    let idx = room.handLeadIndex;
+    for (let i = 0; i < alive.length; i++) {
+      room.bidOrder.push(room.players[idx].id);
+      idx = nextAliveIndex(room, idx);
+    }
+    room.bidStep = 0;
+    room.turnIndex = room.players.findIndex((p) => p.id === room.bidOrder[0]);
+    room.lastEvent = `Mano ${room.handNumber} · Scommesse`;
+    broadcastRoom(room);
+    startTurnTimer(room);
+    scheduleBotScommessa(room);
+  }
+}
+
+function submitBidScommessa(room, playerId, bid) {
+  if (room.phase !== "bidding") return;
+  const expectedId = room.bidOrder[room.bidStep];
+  if (expectedId !== playerId) return;
+  const p = room.players.find((pl) => pl.id === playerId);
+  if (!p) return;
+
+  const val = Math.max(0, Math.min(room.cardsPerHand, Number(bid)));
+  const isLastBidder = room.bidStep === room.bidOrder.length - 1;
+  const sumSoFar = room.bidOrder.slice(0, -1).reduce((acc, id) => {
+    const pl = room.players.find((x) => x.id === id);
+    return acc + (pl && pl.bid != null ? pl.bid : 0);
+  }, 0);
+
+  if (isLastBidder && sumSoFar + val === room.cardsPerHand) {
+    if (!p.isBot) return io.to(playerId).emit("error:msg", "Il totale non può essere uguale alle carte in mano.");
+    const options = [];
+    for (let n = 0; n <= room.cardsPerHand; n++) {
+      if (sumSoFar + n !== room.cardsPerHand) options.push(n);
+    }
+    p.bid = options.includes(val) ? val : (options[crypto.randomInt(0, options.length)] ?? 0);
+  } else {
+    p.bid = val;
+  }
+
+  room.bidStep += 1;
+  if (room.bidStep >= room.bidOrder.length) {
+    room.phase = "playing";
+    room.trickNumber = 1;
+    room.trickLeadIndex = room.handLeadIndex;
+    room.trickPlays = [];
+    room.turnIndex = room.trickLeadIndex;
+    room.lastEvent = `Presa 1/${room.cardsPerHand}`;
+    broadcastRoom(room);
+    startTurnTimer(room);
+    scheduleBotScommessa(room);
+  } else {
+    room.turnIndex = room.players.findIndex((pl) => pl.id === room.bidOrder[room.bidStep]);
+    broadcastRoom(room);
+    startTurnTimer(room);
+    scheduleBotScommessa(room);
+  }
+}
+
+function playCardScommessa(room, playerId, index, mode = "max") {
+  if (room.phase !== "playing") return;
+  const current = room.players[room.turnIndex];
+  if (!current || current.id !== playerId) return;
+  const card = current.hand[index];
+  if (!card) return;
+
+  if (isSpecialCard(card, room.scommessaSettings.specialCard) && !current.isBot && !room.pendingSpecial) {
+    room.pendingSpecial = { playerId, index, card };
+    return broadcastRoom(room);
+  }
+
+  const finalMode = mode === "min" ? "min" : "max";
+  current.hand.splice(index, 1);
+  room.trickPlays.push({ playerId, playerName: current.name, card, mode: finalMode });
+  room.lastSoundCue = "play_card";
+
+  const aliveCount = activePlayers(room).length;
+  if (room.trickPlays.length < aliveCount) {
+    room.turnIndex = nextAliveIndex(room, room.turnIndex);
+    broadcastRoom(room);
+    startTurnTimer(room);
+    scheduleBotScommessa(room);
+    return;
+  }
+
+  let winner = room.trickPlays[0];
+  for (let i = 1; i < room.trickPlays.length; i++) {
+    if (compareTrickPlays(room.trickPlays[i], winner, room.scommessaSettings.specialCard, false) > 0) {
+      winner = room.trickPlays[i];
+    }
+  }
+  const winIdx = room.players.findIndex((pl) => pl.id === winner.playerId);
+  if (winIdx >= 0) room.players[winIdx].tricks += 1;
+  room.lastTrickWinnerId = winner.playerId;
+  room.trickSeq = (room.trickSeq || 0) + 1;
+  room.lastSoundCue = "trick_win";
+
+  clearRoomTimers(room);
+  if (room.trickNumber < room.cardsPerHand) {
+    room.lastEvent = `Presa a ${winner.playerName}`;
+    broadcastRoom(room);
+    room.botTimeout = setTimeout(() => {
+      room.trickPlays = [];
+      room.trickNumber += 1;
+      room.trickLeadIndex = room.scommessaSettings.leaderFollowsTrick && winIdx >= 0
+        ? winIdx
+        : nextAliveIndex(room, room.trickLeadIndex);
+      room.turnIndex = room.trickLeadIndex;
+      room.phase = "playing";
+      room.lastEvent = `Presa ${room.trickNumber}/${room.cardsPerHand}`;
+      broadcastRoom(room);
+      startTurnTimer(room);
+      scheduleBotScommessa(room);
+    }, 1250);
+  } else {
+    const rows = [];
+    const lostMap = {};
+    for (const p of room.players) {
+      if (p.lives <= 0) continue;
+      const diff = Math.abs((p.tricks || 0) - (p.bid || 0));
+      p.lives = Math.max(0, p.lives - diff);
+      lostMap[p.id] = diff;
+      rows.push({ id: p.id, name: p.name, bid: p.bid, tricks: p.tricks, lost: diff, lives: p.lives });
+    }
+    room.lastLostByPlayer = lostMap;
+    room.scommessaSummary = { mode: "ladder", rows };
+    room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
+    room.lastEvent = "Fine mano";
+    room.lastSoundCue = "round_end";
+    broadcastRoom(room);
+  }
+}
+
+function submitHeadChoice(room, playerId, choice) {
+  if (room.phase !== "head_decision") return;
+  const p = room.players.find((pl) => pl.id === playerId);
+  if (!p || p.lives <= 0 || p.headChoice) return;
+  p.headChoice = choice === "yes" ? "yes" : "no";
+
+  const alive = activePlayers(room);
+  if (!alive.every((pl) => pl.headChoice)) return broadcastRoom(room);
+
+  clearRoomTimers(room);
+  let highest = alive[0];
+  for (let i = 1; i < alive.length; i++) {
+    if (compareTrickPlays({ card: alive[i].hand[0] }, { card: highest.hand[0] }, room.scommessaSettings.specialCard, true) > 0) {
+      highest = alive[i];
+    }
+  }
+
+  const rows = [];
+  const lostMap = {};
+  for (const pl of alive) {
+    const isHighest = pl.id === highest.id;
+    const lost = (pl.headChoice === "yes" && !isHighest) || (pl.headChoice === "no" && isHighest) ? 1 : 0;
+    pl.lives = Math.max(0, pl.lives - lost);
+    lostMap[pl.id] = lost;
+    rows.push({ id: pl.id, name: pl.name, choice: pl.headChoice, card: pl.hand[0], isHighest, lost, lives: pl.lives });
+  }
+  room.lastLostByPlayer = lostMap;
+  room.scommessaSummary = { mode: "head", rows };
+  room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
+  room.lastEvent = `Carta più alta: ${highest.name}`;
+  room.lastSoundCue = "reveal_end";
+  broadcastRoom(room);
+}
+
+function botEstimateBid(room, bot) {
+  const aliveCount = activePlayers(room).length;
+  const special = room.scommessaSettings.specialCard;
+  let strength = 0;
+  for (const c of bot.hand) {
+    if (isSpecialCard(c, special)) strength += 1.25;
+    else if (c.suit === "Denari" && c.num >= 7) strength += 1.05;
+    else if (c.suit === "Coppe" && c.num >= 8) strength += 0.85;
+    else if (c.num >= 9) strength += 0.7;
+    else if (c.num >= 7) strength += 0.45;
+    else strength += 0.12;
+  }
+  let raw = Math.round(strength * (aliveCount <= 3 ? 0.9 : 0.78));
+  raw = Math.max(0, Math.min(room.cardsPerHand, raw));
+
+  const isLast = room.bidStep === room.bidOrder.length - 1;
+  if (isLast) {
+    const sumSoFar = room.bidOrder.slice(0, -1).reduce((acc, id) => {
+      const pl = room.players.find((x) => x.id === id);
+      return acc + (pl && pl.bid != null ? pl.bid : 0);
+    }, 0);
+    if (sumSoFar + raw === room.cardsPerHand) {
+      raw = raw > 0 ? raw - 1 : 1;
+    }
+  }
+  return Math.max(0, Math.min(room.cardsPerHand, raw));
+}
+
+function botChooseCardPlay(room, bot) {
+  const special = room.scommessaSettings.specialCard;
+  const needTricks = (bot.bid ?? 0) - (bot.tricks || 0);
+  const remainingTricks = bot.hand.length;
+
+  let currentBestPower = -Infinity;
+  for (const tp of room.trickPlays || []) {
+    currentBestPower = Math.max(currentBestPower, cardPower(tp.card, special, tp.mode, false));
+  }
+
+  let chosenIdx = 0;
+  let chosenMode = "max";
+
+  if (needTricks <= 0) {
+    let bestScore = Infinity;
+    bot.hand.forEach((c, idx) => {
+      const isSpec = isSpecialCard(c, special);
+      const mode = isSpec ? "min" : "max";
+      const pwr = cardPower(c, special, mode, false);
+      if (pwr < bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = mode; }
+    });
+  } else if (needTricks >= remainingTricks) {
+    let bestScore = -Infinity;
+    bot.hand.forEach((c, idx) => {
+      const pwr = cardPower(c, special, "max", false);
+      if (pwr > bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = "max"; }
+    });
+  } else {
+    const winners = bot.hand
+      .map((c, idx) => ({ c, idx, pwr: cardPower(c, special, "max", false) }))
+      .filter((x) => x.pwr > currentBestPower)
+      .sort((a, b) => a.pwr - b.pwr);
+    if (winners.length > 0) {
+      chosenIdx = winners[0].idx;
+      chosenMode = "max";
+    } else {
+      let bestScore = Infinity;
+      bot.hand.forEach((c, idx) => {
+        const isSpec = isSpecialCard(c, special);
+        const mode = isSpec ? "min" : "max";
+        const pwr = cardPower(c, special, mode, false);
+        if (pwr < bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = mode; }
+      });
+    }
+  }
+  return { index: chosenIdx, mode: chosenMode };
+}
+
+function scheduleBotScommessa(room) {
+  if (room.phase !== "bidding" && room.phase !== "playing") return;
+  const p = room.players[room.turnIndex];
+  if (!p || !p.isBot || p.lives <= 0) return;
+
+  room.botTimeout = setTimeout(() => {
+    if (room.phase === "bidding") {
+      submitBidScommessa(room, p.id, botEstimateBid(room, p));
+    } else if (room.phase === "playing") {
+      const move = botChooseCardPlay(room, p);
+      playCardScommessa(room, p.id, move.index, move.mode);
+    }
+  }, 750);
+}
+
+function scheduleBotHeadDecisions(room) {
+  if (room.phase !== "head_decision") return;
+  const special = room.scommessaSettings.specialCard;
+  for (const p of room.players) {
+    if (!p.isBot || p.lives <= 0 || p.headChoice) continue;
+    const others = activePlayers(room).filter((o) => o.id !== p.id);
+    const maxOtherPower = others.reduce(
+      (m, o) => Math.max(m, cardPower(o.hand[0], special, "max", true)),
+      -Infinity
+    );
+    const choice = maxOtherPower < 68 ? "yes" : "no";
+    submitHeadChoice(room, p.id, choice);
+  }
+}
+
+/* ==================== SOCKET.IO ==================== */
+io.on("connection", (socket) => {
+  socket.on("room:create", ({ name, game = "31", lives, botCount = 2, timerEnabled = false, turnTimer = 30, scommessaSettings = {} } = {}) => {
+    removePlayerFromRoom(socket);
+    const cleanGame = game === "scommessa" ? "scommessa" : "31";
+    const defaultLives = cleanGame === "scommessa" ? 2 : 3;
+    const cleanLives = Math.max(1, Math.min(10, Number(lives) || defaultLives));
+    const code = makeCode();
+    const room = {
+      code,
+      game: cleanGame,
+      hostId: socket.id,
+      phase: "lobby",
+      handNumber: 0,
+      turnCountInHand: 0,
+      livesSetting: cleanLives,
+      botCountSetting: 0,
+      timerEnabled: Boolean(timerEnabled),
+      turnTimerSetting: Math.max(5, Math.min(180, Number(turnTimer) || 30)),
+      turnRemaining: 0,
+      timerInterval: null,
+      botTimeout: null,
+      lastLoserIds: [],
+      lastLostByPlayer: {},
+      lastTrickWinnerId: null,
+      trickSeq: 0,
+      thirtyOneEvent: null,
+      lastSoundCue: null,
+      deck: [],
+      discard: [],
+      cardsPerHand: null,
+      prevCards: null,
+      dealerIndex: 0,
+      handLeadIndex: 0,
+      trickLeadIndex: 0,
+      scaleDir: -1,
+      bidOrder: [],
+      bidStep: 0,
+      trickPlays: [],
+      trickNumber: 0,
+      scommessaSummary: null,
+      scommessaSettings: {
+        specialCard: normalizeSpecialCard(scommessaSettings.specialCard),
+        ladderBounce: Boolean(scommessaSettings.ladderBounce),
+        leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick)
+      },
+      players: [{
+        id: socket.id,
+        name: (name || "Giocatore 1").trim().slice(0, 16),
+        isBot: false,
+        lives: cleanLives,
+        hand: [], bid: null, tricks: 0, headChoice: null
+      }],
+      turnIndex: 0,
+      knockerId: null,
+      remainingTurnsAfterKnock: null,
+      pendingDraw: null,
+      pendingSpecial: null,
+      lastEvent: "Sala d'attesa."
+    };
+    syncBotsToCapacity(room, botCount);
+    rooms.set(code, room);
+    socket.join(code);
+    socket.data.roomCode = code;
+    broadcastRoom(room);
+  });
+
+  socket.on("room:join", ({ code, name } = {}) => {
+    const room = rooms.get((code || "").trim().toUpperCase());
+    if (!room) return socket.emit("error:msg", "Codice stanza non valido.");
+    if (room.phase !== "lobby") return socket.emit("error:msg", "La partita è già iniziata.");
+    const humans = room.players.filter((p) => !p.isBot);
+    if (humans.length >= maxPlayersForGame(room.game)) return socket.emit("error:msg", "La lobby è piena.");
+    const botsCount = room.players.filter((p) => p.isBot).length;
+    const nextBots = Math.min(botsCount, maxPlayersForGame(room.game) - humans.length - 1);
+    removePlayerFromRoom(socket);
+    room.players = [...humans, {
+      id: socket.id,
+      name: (name || "Giocatore").trim().slice(0, 16),
+      isBot: false, lives: room.livesSetting, hand: [], bid: null, tricks: 0, headChoice: null
+    }];
+    syncBotsToCapacity(room, nextBots);
+    socket.join(room.code);
+    socket.data.roomCode = room.code;
+    broadcastRoom(room);
+  });
+
+  socket.on("room:leave", () => {
+    removePlayerFromRoom(socket);
+    socket.emit("room:left");
+  });
+
+  socket.on("room:settings", ({ lives, botCount, timerEnabled, turnTimer, scommessaSettings } = {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || room.phase !== "lobby") return;
+    room.livesSetting = Math.max(1, Math.min(10, Number(lives) || room.livesSetting));
+    room.timerEnabled = Boolean(timerEnabled);
+    room.turnTimerSetting = Math.max(5, Math.min(180, Number(turnTimer) || 30));
+    if (scommessaSettings && room.game === "scommessa") {
+      room.scommessaSettings = {
+        specialCard: normalizeSpecialCard(scommessaSettings.specialCard),
+        ladderBounce: Boolean(scommessaSettings.ladderBounce),
+        leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick)
+      };
+    }
+    syncBotsToCapacity(room, botCount);
+    for (const p of room.players) p.lives = room.livesSetting;
+    broadcastRoom(room);
+  });
+
+  socket.on("game:start", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id) return;
+    room.handNumber = 0;
+    room.cardsPerHand = null;
+    room.prevCards = null;
+    room.scaleDir = -1;
+    room.dealerIndex = 0;
+    room.scommessaSummary = null;
+    room.lastLoserIds = [];
+    room.lastLostByPlayer = {};
+    room.thirtyOneEvent = null;
+    for (const p of room.players) {
+      p.lives = room.livesSetting;
+      p.hand = [];
+      p.bid = null;
+      p.tricks = 0;
+      p.headChoice = null;
+    }
+    room.players = shuffle(room.players);
+    if (room.game === "scommessa") startHandScommessa(room);
+    else startHand31(room);
+  });
+
+  socket.on("game:next_round", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || room.phase !== "round_over") return;
+    if (room.game === "scommessa") startHandScommessa(room);
+    else startHand31(room);
+  });
+
+  socket.on("game:end", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id) return;
+    resetRoomToLobby(room);
+    broadcastRoom(room);
+  });
+
+  socket.on("turn:knock", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.game !== "31" || room.phase !== "playing" || room.pendingDraw) return;
+    const cur = room.players[room.turnIndex];
+    if (!cur || cur.id !== socket.id || room.knockerId) return;
+    room.knockerId = cur.id;
+    room.remainingTurnsAfterKnock = Math.max(0, activePlayers(room).length - 1);
+    room.lastEvent = `${cur.name} ha bussato.`;
+    room.lastSoundCue = "knock";
+    advanceTurn31(room);
+  });
+
+  socket.on("turn:draw", ({ source } = {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.game !== "31" || room.phase !== "playing" || room.pendingDraw) return;
+    const cur = room.players[room.turnIndex];
+    if (!cur || cur.id !== socket.id) return;
+    const card = source === "discard" ? room.discard.pop() : (ensureDeck31(room) ? room.deck.pop() : null);
+    if (!card) return;
+    room.pendingDraw = { playerId: socket.id, card };
+    room.lastSoundCue = "draw";
+    broadcastRoom(room);
+  });
+
+  socket.on("turn:discard", ({ index } = {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.game !== "31" || room.phase !== "playing" || !room.pendingDraw) return;
+    const cur = room.players[room.turnIndex];
+    if (!cur || cur.id !== socket.id) return;
+    const pool = [...cur.hand, room.pendingDraw.card];
+    const idx = index === "drawn" ? pool.length - 1 : Number(index);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= pool.length) return;
+    room.discard.push(pool.splice(idx, 1)[0]);
+    cur.hand = pool;
+    room.pendingDraw = null;
+    if (handScore31(cur.hand) === 31) return resolveThirtyOne31(room, [cur]);
+    advanceTurn31(room);
+  });
+
+  socket.on("turn:call31", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.game !== "31" || room.phase !== "playing") return;
+    const cur = room.players[room.turnIndex];
+    if (cur && cur.id === socket.id && handScore31(cur.hand) === 31) resolveThirtyOne31(room, [cur]);
+  });
+
+  socket.on("scommessa:bid", ({ bid } = {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (room && room.game === "scommessa") submitBidScommessa(room, socket.id, bid);
+  });
+
+  socket.on("scommessa:play", ({ index, mode } = {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.game !== "scommessa") return;
+    if (mode === "cancel") {
+      if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
+        room.pendingSpecial = null;
+        broadcastRoom(room);
+      }
+      return;
+    }
+    if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
+      const idx = room.pendingSpecial.index;
+      room.pendingSpecial = null;
+      return playCardScommessa(room, socket.id, idx, mode === "min" ? "min" : "max");
+    }
+    playCardScommessa(room, socket.id, Number(index), mode || "max");
+  });
+
+  socket.on("scommessa:head", ({ choice } = {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (room && room.game === "scommessa") submitHeadChoice(room, socket.id, choice);
+  });
+
+  socket.on("disconnect", () => removePlayerFromRoom(socket));
+});
+
+server.listen(PORT, () => console.log(`Hub attivo su porta ${PORT}`));
