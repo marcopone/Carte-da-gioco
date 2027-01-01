@@ -586,7 +586,7 @@
     <div id="solitaireScreen" class="stack" style="display:none">
       <div class="row" style="justify-content:space-between">
         <span class="chip" id="solitaireStatus">Preparazione</span>
-        <span class="chip" id="solitaireMoves">Carte sistemate: 0/40</span>
+        <span class="chip" id="solitaireMoves">Punteggio: 0/60</span>
       </div>
       <div class="panel solitaire-help">
         Disponi le carte nelle quattro righe, una per seme, dalla posizione 1 alla 10. Ogni carta scoperta continua la catena; quando compare un Re, la catena si interrompe e si passa alla successiva carta iniziale.
@@ -610,7 +610,7 @@
         <button id="solitaireFinishBtn" class="ghost" style="display:none">Termina e calcola punteggio</button>
       </div>
       <div id="solitaireResult" class="panel stack" style="display:none">
-        <div class="solitaire-score" id="solitaireScore">0/40</div>
+        <div class="solitaire-score" id="solitaireScore">0/60</div>
         <div id="solitaireResultText" class="muted" style="text-align:center"></div>
         <div class="row" style="justify-content:center">
           <button id="solitaireAgainBtn">Nuova partita</button>
@@ -981,7 +981,7 @@
         el("rulesContent").innerHTML = `
           <div class="rules-cat"><h3>Obiettivo</h3><ul>
             <li>Ordina tutte le 40 carte in quattro righe, una per seme, dalla posizione 1 alla 10.</li>
-            <li>La prima carta collocata in una riga ne determina il seme.</li>
+            <li>Quando un seme non è ancora assegnato, puoi scegliere liberamente una qualsiasi riga vuota: la prima carta collocata ne determina il seme.</li>
             <li>Le prime 36 carte sono disposte coperte in una griglia di 4 righe e 9 colonne; le altre quattro formano le carte iniziali.</li>
           </ul></div>
           <div class="rules-cat"><h3>Catena di spostamenti</h3><ul>
@@ -997,8 +997,8 @@
             <li>Quando non ci sono più scambi possibili, la partita termina.</li>
           </ul></div>
           <div class="rules-cat"><h3>Punteggio</h3><ul>
-            <li>Il risultato finale indica quante carte sono nella posizione corretta su 40.</li>
-            <li>Se tutte le 40 carte sono sistemate, hai completato il solitario.</li>
+            <li>Ogni carta nella posizione corretta vale 1 punto; ogni riga completata interamente vale 5 punti bonus. Il massimo è 60 punti.</li>
+            <li>Il punteggio include anche gli scambi effettuati nella fase finale.</li>
           </ul></div>`;
         el("suitsContent").innerHTML = "";
       } else {
@@ -1544,8 +1544,7 @@
     }
     function solSlotId(row, col) { return row * 10 + col; }
     function solExpectedRow(suit) {
-      const existing = solitaire.rowSuits.indexOf(suit);
-      return existing !== -1 ? existing : solitaire.rowSuits.indexOf(null);
+      return solitaire.rowSuits.indexOf(suit);
     }
     function solTarget(card) {
       const row = solExpectedRow(card.suit);
@@ -1556,8 +1555,17 @@
     }
     function solScore() {
       let score = 0;
-      solitaire.slots.forEach((card, id) => { if (card && solIsCorrect(card, Math.floor(id / 10), id % 10)) score++; });
-      return score;
+      const completedRows = new Set();
+      solitaire.slots.forEach((card, id) => {
+        const row = Math.floor(id / 10), col = id % 10;
+        if (card && solIsCorrect(card, row, col)) score++;
+      });
+      for (let row = 0; row < 4; row++) {
+        if (solitaire.rowSuits[row] && Array.from({length:10}, (_, col) => solitaire.slots[solSlotId(row,col)]).every((card, col) => card && solIsCorrect(card,row,col))) {
+          completedRows.add(row);
+        }
+      }
+      return score + completedRows.size * 5;
     }
     function solFindPairs() {
       const pairs = [];
@@ -1574,7 +1582,7 @@
     }
     function solPlayError(id) {
       try { playTone(190, .11, "square", 0); playTone(125, .12, "sawtooth", .07); } catch (_) {}
-      const slot = el("solitaireBoard").children[id];
+      const slot = el("solitaireBoard").querySelector(`[data-slot-id="${id}"]`);
       if (slot) { slot.classList.remove("invalid"); void slot.offsetWidth; slot.classList.add("invalid"); }
     }
     function solChooseInitial(index) {
@@ -1589,9 +1597,12 @@
     function solPlaceAt(id) {
       if (!solitaire || solitaire.phase !== "chain" || !solitaire.current) return;
       const card = solitaire.current;
-      const target = solTarget(card);
-      if (!target || id !== solSlotId(target.row, target.col)) { solPlayError(id); return; }
-      if (solitaire.rowSuits[target.row] === null) solitaire.rowSuits[target.row] = card.suit;
+      const row = Math.floor(id / 10), col = id % 10;
+      const assignedRow = solExpectedRow(card.suit);
+      const rowSuit = solitaire.rowSuits[row];
+      const validRow = assignedRow === -1 ? rowSuit === null : assignedRow === row;
+      if (!validRow || col !== card.num - 1) { solPlayError(id); return; }
+      if (rowSuit === null) solitaire.rowSuits[row] = card.suit;
       const displaced = solitaire.slots[id];
       // La carta viene collocata solo dopo la scelta esplicita e valida del giocatore.
       solitaire.slots[id] = card;
@@ -1670,12 +1681,13 @@
       const board = el("solitaireBoard");
       const pairIds = new Set(solitaire.pairs.flat());
       board.innerHTML = "";
-      const visibleColumns = solitaire.hasTenthColumn || (solitaire.current && solitaire.current.num === 10) ? 10 : 9;
+      const visibleColumns = 10;
       board.style.gridTemplateColumns = `repeat(${visibleColumns}, minmax(0, 1fr))`;
       for (let row = 0; row < 4; row++) {
         for (let col = 0; col < visibleColumns; col++) {
           const id = solSlotId(row,col), card = solitaire.slots[id];
           const slot = document.createElement("div");
+          slot.dataset.slotId = String(id);
           slot.className = `solitaire-slot${card ? "" : " empty"}${solitaire.selected === id ? " selected" : ""}`;
           if (solitaire.phase === "chain" && solitaire.current) {
             slot.classList.add("clickable");
@@ -1701,7 +1713,7 @@
       let legend = el("solitaireLegend");
       if (!legend) { legend=document.createElement("div"); legend.id="solitaireLegend"; legend.className="row"; legend.style.justifyContent="space-around"; board.parentElement.appendChild(legend); }
       legend.innerHTML = solitaire.rowSuits.map((s,i)=>`<span class="chip">Riga ${i+1}: ${s || "—"}</span>`).join("");
-      el("solitaireMoves").textContent = `Carte sistemate: ${solScore()}/40`;
+      el("solitaireMoves").textContent = `Punteggio: ${solScore()}/60`;
       const available = solitaire.reserveUsed.filter(v => !v).length;
       el("solitaireReserveCount").textContent = `${available} disponibili`;
       el("solitaireReserve").innerHTML = solitaire.reserve.map((c,i) => {
@@ -1710,7 +1722,10 @@
       }).join("");
       if (solitaire.current && solitaire.phase === "chain") {
         el("solitaireCurrentWrap").style.display = "flex"; el("solitaireCurrent").src = solCardSrc(solitaire.current); el("solitaireCurrent").alt = solCardName(solitaire.current);
-        el("solitaireCurrentHint").textContent = `Carta: ${solCardName(solitaire.current)} · clicca la posizione ${solitaire.current.num} della riga ${solExpectedRow(solitaire.current.suit)+1}`;
+        const assignedRow = solExpectedRow(solitaire.current.suit);
+        el("solitaireCurrentHint").textContent = assignedRow >= 0
+          ? `Carta: ${solCardName(solitaire.current)} · clicca la posizione ${solitaire.current.num} della riga ${assignedRow + 1}`
+          : `Carta: ${solCardName(solitaire.current)} · scegli una riga libera e clicca la colonna ${solitaire.current.num}`;
       } else el("solitaireCurrentWrap").style.display = "none";
       if (solitaire.phase === "reveal") {
         el("solitaireRevealProgress").textContent = `${36-solitaire.hidden.size}/36 carte scoperte`;
@@ -1724,8 +1739,8 @@
       const score = solScore();
       el("solitaireFinalPanel").style.display = "none";
       el("solitaireResult").style.display = "flex";
-      el("solitaireScore").textContent = `${score}/40`;
-      el("solitaireResultText").textContent = score === 40 ? "Hai completato perfettamente il solitario!" : `Hai sistemato ${score} carte su 40.`;
+      el("solitaireScore").textContent = `${score}/60`;
+      el("solitaireResultText").textContent = score === 60 ? "Hai completato perfettamente il solitario!" : `Punteggio finale: ${score} punti su 60 (carte corrette e bonus righe complete).`;
       el("solitaireStatus").textContent = score === 40 ? "Solitario completato" : "Partita terminata";
       if (score === 40) { startFireworks(); playSound("victoryLoop", () => playTone(784,.15,"triangle",0)); }
       solRender();
