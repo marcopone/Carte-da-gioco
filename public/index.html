@@ -90,6 +90,8 @@
     .suit-order-img { width: 58px; height: 92px; object-fit: cover; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,0.4); background: #f7f2e4; }
     .suit-rank-lbl { font-size: 11px; color: var(--gold); font-weight: 800; }
     .suit-name-lbl { font-size: 12px; font-weight: 700; }
+    .jolly-preview { display: flex; gap: 14px; align-items: center; margin-top: 6px; }
+    .jolly-preview-img { width: 72px; height: 114px; object-fit: cover; border-radius: 10px; box-shadow: 0 8px 18px rgba(0,0,0,0.45); background: #f7f2e4; flex-shrink: 0; }
     .rules-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .rules-table th, .rules-table td { border-bottom: 1px solid var(--border); padding: 7px 6px; text-align: left; }
     .rules-table th { color: var(--gold); font-weight: 800; }
@@ -528,28 +530,45 @@
         </div>
       `).join("");
 
-      const jollyName = ctx.scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
-      const gameNote = ctx.game === "scommessa"
-        ? `<div class="rules-cat"><h3>Jolly attivo</h3><p style="margin:0;font-size:14px">In questa configurazione il jolly è <strong>${jollyName}</strong>: puoi giocarlo come massimo o minimo assoluto (esclusa la mano da 1 carta).</p></div>`
-        : `<div class="rules-cat"><h3>Nota per 31</h3><p style="margin:0;font-size:14px">A 31 non c'è gerarchia tra semi: contano solo i punti dello stesso seme.</p></div>`;
+      if (ctx.game === "scommessa") {
+        const isAsso = ctx.scommessaCfg.specialCard === "asso";
+        const jollyName = isAsso ? "Asso di Denari" : "Re di Denari";
+        const jollyImg = isAsso ? "/carte/1d.jpg" : "/carte/10d.jpg";
+        return `
+          <div class="rules-cat">
+            <h3>Ordine dei semi (Scommessa)</h3>
+            <div class="muted">Esempio estetico con il 7 di ciascun seme, da sinistra a destra:</div>
+            <div class="suit-order-grid">${orderCards}</div>
+          </div>
+          <div class="rules-cat">
+            <h3>Jolly attivo</h3>
+            <div class="jolly-preview">
+              <img src="${jollyImg}" alt="${jollyName}" class="jolly-preview-img" />
+              <div style="font-size:14px;line-height:1.45">
+                <strong>${jollyName}</strong><br />
+                Quando lo giochi puoi scegliere se farlo valere massimo assoluto (batte tutto) o minimo assoluto (perde contro tutto), tranne nella mano da 1 carta.
+              </div>
+            </div>
+          </div>
+        `;
+      }
 
       return `
         <div class="rules-cat">
-          <h3>Ordine dei semi (Scommessa)</h3>
-          <div class="muted">Esempio estetico con il 7 di ciascun seme, da sinistra a destra:</div>
+          <h3>Ordine dei semi (31)</h3>
+          <div class="muted">Esempio estetico con il 7 di ciascun seme, da sinistra a destra (non c'è gerarchia tra semi):</div>
           <div class="suit-order-grid">${orderCards}</div>
         </div>
-        ${gameNote}
         <div class="rules-cat">
           <h3>Valori delle carte</h3>
           <table class="rules-table">
-            <thead><tr><th>Carta</th><th>31 (punti)</th><th>Scommessa (grado)</th></tr></thead>
+            <thead><tr><th>Carta</th><th>Punti</th></tr></thead>
             <tbody>
-              <tr><td>Asso (A)</td><td>11</td><td>1</td></tr>
-              <tr><td>2 – 7</td><td>Valore nominale</td><td>2 – 7</td></tr>
-              <tr><td>Fante (F)</td><td>10</td><td>8</td></tr>
-              <tr><td>Cavallo (C)</td><td>10</td><td>9</td></tr>
-              <tr><td>Re (R)</td><td>10</td><td>10</td></tr>
+              <tr><td>Asso (A)</td><td>11</td></tr>
+              <tr><td>2 – 7</td><td>Valore nominale</td></tr>
+              <tr><td>Fante (F)</td><td>10</td></tr>
+              <tr><td>Cavallo (C)</td><td>10</td></tr>
+              <tr><td>Re (R)</td><td>10</td></tr>
             </tbody>
           </table>
         </div>
