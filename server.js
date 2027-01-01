@@ -480,8 +480,22 @@ function startHandUomoNero(room) {
 
   if (checkUomoNeroHandEnd(room)) return;
 
-  room.turnIndex = room.players.findIndex((p) => p.lives > 0 && !p.isOut && p.hand.length > 0);
-  if (room.turnIndex < 0) room.turnIndex = 0;
+  const firstAliveIdx = room.players.findIndex((p) => p.lives > 0 && !p.isOut && p.hand.length > 0);
+  if (room.handNumber === 1 || room.uomoNeroStarterIndex == null) {
+    room.uomoNeroStarterIndex = firstAliveIdx >= 0 ? firstAliveIdx : 0;
+  } else {
+    let candidate = (room.uomoNeroStarterIndex + 1) % room.players.length;
+    let guard = 0;
+    while (
+      (room.players[candidate].lives <= 0 || room.players[candidate].isOut || room.players[candidate].hand.length === 0) &&
+      guard < room.players.length
+    ) {
+      candidate = (candidate + 1) % room.players.length;
+      guard++;
+    }
+    room.uomoNeroStarterIndex = candidate;
+  }
+  room.turnIndex = room.uomoNeroStarterIndex;
   room.lastEvent = `Mano ${room.handNumber} · Tocca a ${room.players[room.turnIndex].name}.`;
   broadcastRoom(room);
   startTurnTimer(room);
@@ -649,6 +663,8 @@ function publicRoomState(room) {
     uomoNeroWinnerId: room.uomoNeroWinnerId || null,
     uomoNeroExitEvent: room.uomoNeroExitEvent || null,
     uomoNeroLostLifeEvent: room.uomoNeroLostLifeEvent || null,
+    lastLoserIds: room.lastLoserIds || [],
+    lastLostByPlayer: room.lastLostByPlayer || {},
     uomoNeroLastDraw: room.uomoNeroLastDraw || null,
     botCountSetting: room.botCountSetting,
     timerEnabled: room.timerEnabled,
@@ -1433,6 +1449,7 @@ io.on("connection", (socket) => {
       noMercy31: cleanGame === "31" ? Boolean(noMercy31) : false,
       uomoNeroLivesMode: cleanGame === "uomo_nero" ? Boolean(uomoNeroLivesMode) : false,
       uomoNeroSubPhase: "draw",
+      uomoNeroStarterIndex: null,
       uomoNeroRankings: [],
       uomoNeroLoserId: null,
       uomoNeroWinnerId: null,
@@ -1589,6 +1606,7 @@ io.on("connection", (socket) => {
     if (room.players.length < 2) return socket.emit("error:msg", "Per iniziare servono almeno 2 giocatori, contando anche i bot.");
     room.handNumber = 0;
     room.starterIndex31 = 0;
+    room.uomoNeroStarterIndex = null;
     room.cardsPerHand = null;
     room.dealerIndex = 0;
     room.uomoNeroWinnerId = null;
@@ -1644,6 +1662,7 @@ io.on("connection", (socket) => {
         noMercy31: Boolean(room.noMercy31),
         uomoNeroLivesMode: Boolean(room.uomoNeroLivesMode),
         uomoNeroSubPhase: "draw",
+        uomoNeroStarterIndex: null,
         uomoNeroRankings: [],
         uomoNeroLoserId: null,
         uomoNeroWinnerId: null,
