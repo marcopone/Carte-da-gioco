@@ -41,6 +41,7 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     }
     button.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    button.ghost.active-tab { background: rgba(242,196,90,0.18); border-color: var(--gold); color: var(--gold); }
     button.danger { background: linear-gradient(180deg, #e55b5b, var(--danger)); color: #fff; }
     button.icon-btn { width: 44px; height: 44px; padding: 0; }
     button.info-btn { width: 38px; height: 38px; padding: 0; border-radius: 999px; font-family: Georgia, serif; font-style: italic; font-size: 18px; }
@@ -79,10 +80,19 @@
     .mini-badge.knock { background: rgba(245,158,11,0.22); color: #fde68a; font-weight: 700; }
     .mini-badge.loss { background: rgba(224,82,82,0.25); color: #fecaca; font-weight: 700; }
 
+    .rules-tabs { display: flex; gap: 8px; margin-bottom: 4px; }
     .rules-body { max-height: 70vh; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 10px; }
     .rules-cat { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
     .rules-cat h3 { margin: 0 0 6px; font-size: 14px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.04em; }
     .rules-cat ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; line-height: 1.45; }
+    .suit-order-grid { display: grid; grid-template-columns: repeat(4, minmax(64px, 1fr)); gap: 10px; margin-top: 6px; }
+    .suit-order-item { display: flex; flex-direction: column; align-items: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 12px; padding: 8px 6px; text-align: center; }
+    .suit-order-img { width: 58px; height: 92px; object-fit: cover; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,0.4); background: #f7f2e4; }
+    .suit-rank-lbl { font-size: 11px; color: var(--gold); font-weight: 800; }
+    .suit-name-lbl { font-size: 12px; font-weight: 700; }
+    .rules-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .rules-table th, .rules-table td { border-bottom: 1px solid var(--border); padding: 7px 6px; text-align: left; }
+    .rules-table th { color: var(--gold); font-weight: 800; }
 
     .my-hud {
       display: grid; grid-template-columns: repeat(3, minmax(90px, 1fr)); gap: 10px;
@@ -141,12 +151,17 @@
   </div>
 
   <div id="rulesModal" class="overlay" style="text-align:left">
-    <div class="panel stack" style="width:100%;max-width:540px;background:#0e261d">
+    <div class="panel stack" style="width:100%;max-width:560px;background:#0e261d">
       <div class="topbar" style="margin-bottom:2px">
         <strong id="rulesTitle">Regolamento</strong>
         <button id="closeRulesBtn" class="ghost" style="padding:7px 11px">✕</button>
       </div>
+      <div class="rules-tabs">
+        <button id="tabRulesBtn" class="ghost active-tab" style="padding:8px 14px;font-size:14px">Regole</button>
+        <button id="tabSuitsBtn" class="ghost" style="padding:8px 14px;font-size:14px">Semi e carte</button>
+      </div>
       <div id="rulesContent" class="rules-body"></div>
+      <div id="suitsContent" class="rules-body" style="display:none"></div>
     </div>
   </div>
 
@@ -413,14 +428,13 @@
       el("qrBox").innerHTML = `<svg width="76" height="76" viewBox="0 0 ${size} ${size}">${cells.join("")}</svg>`;
     }
 
-    function buildRulesSections() {
+    function getRulesContext() {
       const inRoom = (currentScreen === "lobby" || currentScreen === "game") && state;
       const game = inRoom ? state.game : selectedGame;
       const lives = inRoom ? state.livesSetting : Math.max(1, Number(el("createLives").value) || (game === "scommessa" ? 2 : 3));
       const bots = inRoom ? state.botCountSetting : Math.max(0, Number(el("createBots").value) || 0);
       const timerOn = inRoom ? Boolean(state.timerEnabled) : Boolean(el("createTimerEnabled").checked);
       const timerSec = inRoom ? state.turnTimerSetting : Math.max(5, Number(el("createTimerSec").value) || 30);
-
       const scommessaCfg = inRoom && state.scommessaSettings
         ? state.scommessaSettings
         : {
@@ -428,81 +442,142 @@
             ladderBounce: Boolean(el("ladderBounceChk").checked),
             leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked)
           };
+      return { inRoom, game, lives, bots, timerOn, timerSec, scommessaCfg };
+    }
 
+    function buildRulesSections(ctx) {
+      const { inRoom, game, lives, bots, timerOn, timerSec, scommessaCfg } = ctx;
       const sections = [];
       if (game === "31") {
         sections.push({
-          title: "Obiettivo e carte",
+          title: "Obiettivo e punteggio",
           items: [
-            "Ogni giocatore riceve 3 carte dello stesso seme da sommare (Asso = 11, Figure = 10, altre = valore nominale).",
-            "Obiettivo: avvicinarsi il più possibile a 31 sullo stesso seme ed evitare di avere il punteggio più basso a fine mano."
+            "Hai sempre 3 carte in mano. Il punteggio vale la somma più alta delle carte dello stesso seme (Denari, Coppe, Spade o Bastoni): carte di semi diversi non si sommano tra loro.",
+            "Valori: Asso = 11, Figure (Fante, Cavallo, Re) = 10, numeri 2–7 = valore nominale.",
+            "L'obiettivo è arrivare a 31 (o restare il più in alto possibile) per non avere il punteggio più basso a fine mano."
           ]
         });
         sections.push({
-          title: "Turno e busso",
+          title: "Come si svolge il turno",
           items: [
-            "Nel tuo turno pesca dal mazzo o dagli scarti, poi scarta una carta mantenendo l'ordine della mano.",
-            "Con 31 servito puoi chiamare subito 31: gli altri perdono 1 vita.",
-            "Puoi bussare (icona del pugno) se credi di non avere il punteggio più basso: ogni altro giocatore vivo fa un ultimo giro."
+            "Pesca 1 carta dal mazzo coperto o dalla cima degli scarti, poi scarta 1 carta (la nuova carta resta al posto di quella scartata).",
+            "31 servito: se hai 31 puoi chiamarlo subito; tutti gli altri giocatori vivi perdono 1 vita e la mano finisce.",
+            "Bussare (pugno): se non hai ancora pescato e nessuno ha già bussato, puoi bussare. Ogni altro giocatore vivo fa un ultimo giro, poi si scoprono le carte e chi ha il punteggio più basso perde 1 vita (in caso di parità perdono tutti i pari merito)."
           ]
         });
         sections.push({
-          title: inRoom ? "Regole attive della partita" : "Opzioni di partita",
+          title: inRoom ? "Configurazione di questa partita" : "Opzioni di creazione",
           items: [
-            `Vite iniziali: ${lives} per giocatore${inRoom ? "" : " (impostabile prima di creare)"}.`,
-            `Bot in stanza: ${bots}${inRoom ? "" : " (riempiono i posti liberi fino a 8 giocatori totali)"}.`,
+            `Vite (${lives}): quante vite ha ciascuno all'inizio. Si viene eliminati a 0; vince l'ultimo in vita.`,
+            `Bot (${bots}): avversari automatici aggiunti fino a un massimo di 8 giocatori totali in stanza.`,
             timerOn
-              ? `Timer turno attivo: ${timerSec} secondi (alla scadenza il turno viene gestito in automatico).`
-              : `Timer turno disattivato${inRoom ? "" : " (se attivato impone un limite di secondi per mossa)"}.`
+              ? `Timer turno (${timerSec} sec): se scade il tempo, il gioco pesca/scarta automaticamente per non bloccare il tavolo.`
+              : `Timer turno (disattivo): nessun limite di tempo per pescare, scartare o bussare.`
           ]
         });
       } else {
         const jollyTxt = scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
         sections.push({
-          title: "Obiettivo e struttura",
+          title: "Obiettivo e prese",
           items: [
-            "Si gioca a prese: in ogni mano ricevi un numero di carte e devi indovinare quante prese farai.",
-            "A fine mano perdi tante vite quanta è la differenza tra scommessa e prese fatte."
+            "Si gioca a prese: a inizio mano ricevi un certo numero di carte e dichiari quante prese pensi di fare (0 = nessuna presa).",
+            "Gerarchia normale: contano prima il seme (Denari > Coppe > Spade > Bastoni) e poi il grado della carta.",
+            "Penalità a fine mano: perdi tante vite quanta è la distanza tra la tua scommessa e le prese effettive (es. scommetti 2, fai 1 -> -1 vita; se azzecchi -> 0 vite perse)."
           ]
         });
         sections.push({
-          title: "Scommessa e carta in testa",
+          title: "Vincolo scommessa e carta in testa",
           items: [
-            "La somma delle scommesse dell'ultimo giocatore non può pareggiare le carte distribuite.",
-            "Nella mano da 1 carta (carta in testa) vedi le carte degli altri e decidi se Prendere o Non prendere la più alta."
+            "Regola dell'ultimo: la somma delle scommesse non può mai essere uguale alle carte distribuite. L'ultimo a parlare ha il numero corrispondente sbarrato.",
+            "Mano da 1 carta (carta in testa): non vedi la tua carta ma vedi quelle degli avversari. Scegli 'Prendo' se pensi di avere la carta più alta, 'Non prendo' se pensi di perderla: se sbagli perdi 1 vita."
           ]
         });
         sections.push({
-          title: inRoom ? "Regole attive della partita" : "Opzioni di partita e varianti",
+          title: inRoom ? "Configurazione di questa partita" : "Opzioni e varianti di Scommessa",
           items: [
-            `Vite iniziali: ${lives} per giocatore${inRoom ? "" : " (impostabile prima di creare)"}.`,
-            `Bot in stanza: ${bots}${inRoom ? "" : " (riempiono i posti liberi fino a 6 giocatori totali)"}.`,
+            `Vite (${lives}): margine di errore totale prima dell'eliminazione (vince l'ultimo giocatore vivo).`,
+            `Bot (${bots}): avversari automatici aggiunti fino a un massimo di 6 giocatori totali.`,
             timerOn
-              ? `Timer turno attivo: ${timerSec} secondi per scommessa, giocata o scelta.`
-              : `Timer turno disattivato${inRoom ? "" : " (se attivato limita il tempo di ogni decisione)"}.`,
-            `Jolly attivo: ${jollyTxt} (può valere massimo o minimo assoluto a tua scelta).`,
+              ? `Timer turno (${timerSec} sec): allo scadere viene messa scommessa 0, giocata una carta o scelto 'Non prendo'.`
+              : `Timer turno (disattivo): puoi ragionare su scommesse e jolly senza fretta.`,
+            `Jolly (${jollyTxt}): quando lo giochi puoi scegliere se farlo valere massimo assoluto (batte tutto) o minimo assoluto (perde contro tutto), tranne nella mano da 1 carta.`,
             scommessaCfg.ladderBounce
-              ? "Scala a fisarmonica attiva: scesa a 1 carta, la scala risale fino al numero iniziale."
-              : "Scala a fisarmonica disattiva: il numero di carte scende progressivamente fino a 1.",
+              ? "Scala a fisarmonica (attiva): dopo la mano da 1 carta il numero di carte risale fino al massimo iniziale, creando un ciclo."
+              : "Scala a fisarmonica (disattiva): il numero di carte scende mano dopo mano fino a restare su 1 carta.",
             scommessaCfg.leaderFollowsTrick
-              ? "Chi prende inizia attiva: vince la presa e guida la successiva."
-              : "Chi prende inizia disattiva: l'ordine di guida segue la rotazione standard."
+              ? "Chi prende inizia (attivo): chi vince la presa apre la successiva; se disattivo, guida chi segue la rotazione."
+              : "Chi prende inizia (disattivo): l'apertura della presa segue l'ordine fisso della mano."
           ]
         });
       }
+      return sections;
+    }
 
-      return { title: `Regolamento · ${game === "scommessa" ? "Scommessa" : "31"}`, sections };
+    function buildSuitsTabHtml(ctx) {
+      const suits = [
+        { key: "Denari", code: "d", rank: "1° seme" },
+        { key: "Coppe", code: "c", rank: "2° seme" },
+        { key: "Spade", code: "s", rank: "3° seme" },
+        { key: "Bastoni", code: "b", rank: "4° seme" }
+      ];
+      const orderCards = suits.map((s) => `
+        <div class="suit-order-item">
+          <img src="/carte/7${s.code}.jpg" alt="7 di ${s.key}" class="suit-order-img" />
+          <span class="suit-rank-lbl">${s.rank}</span>
+          <span class="suit-name-lbl">${s.key}</span>
+        </div>
+      `).join("");
+
+      const jollyName = ctx.scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
+      const gameNote = ctx.game === "scommessa"
+        ? `<div class="rules-cat"><h3>Jolly attivo</h3><p style="margin:0;font-size:14px">In questa configurazione il jolly è <strong>${jollyName}</strong>: puoi giocarlo come massimo o minimo assoluto (esclusa la mano da 1 carta).</p></div>`
+        : `<div class="rules-cat"><h3>Nota per 31</h3><p style="margin:0;font-size:14px">A 31 non c'è gerarchia tra semi: contano solo i punti dello stesso seme.</p></div>`;
+
+      return `
+        <div class="rules-cat">
+          <h3>Ordine dei semi (Scommessa)</h3>
+          <div class="muted">Esempio estetico con il 7 di ciascun seme, da sinistra a destra:</div>
+          <div class="suit-order-grid">${orderCards}</div>
+        </div>
+        ${gameNote}
+        <div class="rules-cat">
+          <h3>Valori delle carte</h3>
+          <table class="rules-table">
+            <thead><tr><th>Carta</th><th>31 (punti)</th><th>Scommessa (grado)</th></tr></thead>
+            <tbody>
+              <tr><td>Asso (A)</td><td>11</td><td>1</td></tr>
+              <tr><td>2 – 7</td><td>Valore nominale</td><td>2 – 7</td></tr>
+              <tr><td>Fante (F)</td><td>10</td><td>8</td></tr>
+              <tr><td>Cavallo (C)</td><td>10</td><td>9</td></tr>
+              <tr><td>Re (R)</td><td>10</td><td>10</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function setRulesTab(tab) {
+      const isRules = tab === "rules";
+      el("tabRulesBtn").classList.toggle("active-tab", isRules);
+      el("tabSuitsBtn").classList.toggle("active-tab", !isRules);
+      el("rulesContent").style.display = isRules ? "flex" : "none";
+      el("suitsContent").style.display = isRules ? "none" : "flex";
     }
 
     function openRules() {
-      const { title, sections } = buildRulesSections();
-      el("rulesTitle").textContent = title;
+      const ctx = getRulesContext();
+      el("rulesTitle").textContent = `Regolamento · ${ctx.game === "scommessa" ? "Scommessa" : "31"}`;
+      const sections = buildRulesSections(ctx);
       el("rulesContent").innerHTML = sections
         .map((sec) => `<div class="rules-cat"><h3>${sec.title}</h3><ul>${sec.items.map((it) => `<li>${it}</li>`).join("")}</ul></div>`)
         .join("");
+      el("suitsContent").innerHTML = buildSuitsTabHtml(ctx);
+      setRulesTab("rules");
       el("rulesModal").classList.add("show");
     }
 
+    el("tabRulesBtn").onclick = () => setRulesTab("rules");
+    el("tabSuitsBtn").onclick = () => setRulesTab("suits");
     el("infoBtn").onclick = openRules;
     el("closeRulesBtn").onclick = () => el("rulesModal").classList.remove("show");
     el("rulesModal").onclick = (e) => { if (e.target === el("rulesModal")) el("rulesModal").classList.remove("show"); };
