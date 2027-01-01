@@ -630,7 +630,7 @@ function scheduleBot31(room) {
     };
     if (handScore31(cur.hand) === 31) return resolveThirtyOne31(room, [cur]);
     advanceTurn31(room);
-  }, 900);
+  }, 1700);
 }
 
 /* ==================== LOGICA SCOMMESSA ==================== */
@@ -811,7 +811,7 @@ function playCardScommessa(room, playerId, index, mode = "max") {
       broadcastRoom(room);
       startTurnTimer(room);
       scheduleBotScommessa(room);
-    }, 1250);
+    }, 1700);
   } else {
     const rows = [];
     const lostMap = {};
@@ -955,7 +955,7 @@ function scheduleBotScommessa(room) {
       const move = botChooseCardPlay(room, p);
       playCardScommessa(room, p.id, move.index, move.mode);
     }
-  }, 750);
+  }, 1400);
 }
 
 function scheduleBotHeadDecisions(room) {
@@ -1011,7 +1011,8 @@ io.on("connection", (socket) => {
     const defaultLives = cleanGame === "scommessa" ? 2 : 3;
     const code = makeCode();
     const ladderMode = normalizeLadderMode(scommessaSettings.ladderMode, scommessaSettings.ladderBounce);
-    const cleanName = (name || "Giocatore 1").trim().slice(0, 16);
+    const cleanName = String(name || "").trim().slice(0, 16);
+    if (!cleanName) return socket.emit("error:msg", "Inserisci il tuo nome per continuare.");
     const room = {
       code,
       game: cleanGame,
@@ -1079,7 +1080,8 @@ io.on("connection", (socket) => {
 
   socket.on("room:join", ({ code, name, playerId, resumeToken }) => {
     const cleanCode = (code || "").trim().toUpperCase();
-    const cleanName = (name || "Giocatore").trim().slice(0, 16);
+    const cleanName = String(name || "").trim().slice(0, 16);
+    if (!cleanName) return socket.emit("error:msg", "Inserisci il tuo nome per continuare.");
     let room = rooms.get(cleanCode);
 
     // Se la stanza precedente è stata chiusa ma esiste un relink di lobby, riaggancia lì
@@ -1160,6 +1162,7 @@ io.on("connection", (socket) => {
   socket.on("game:start", () => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.id) return;
+    if (room.players.length < 2) return socket.emit("error:msg", "Per iniziare servono almeno 2 giocatori, contando anche i bot.");
     room.handNumber = 0;
     room.starterIndex31 = 0;
     room.cardsPerHand = null;
