@@ -11,7 +11,7 @@
     :root {
       --bg-1: #12382b; --bg-2: #071410; --surface: rgba(13, 35, 27, 0.9);
       --surface-2: rgba(255,255,255,0.06); --border: rgba(255,255,255,0.12);
-      --gold: #f2c45a; --danger: #e05252; --text: #f4f7f5; --muted: #9db0a7;
+      --gold: #f2c45a; --danger: #e05252; --win: #3fd082; --text: #f4f7f5; --muted: #9db0a7;
     }
     * { box-sizing: border-box; }
     body {
@@ -44,7 +44,6 @@
     button.icon-btn { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
     button:disabled, button.barred { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
 
-    /* Schermata scelta gioco con copertine 3:4 */
     .picker-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 18px; max-width: 620px; margin: 6px auto; width: 100%;
@@ -55,16 +54,9 @@
       display: flex; flex-direction: column; align-items: center; gap: 12px;
       cursor: pointer; transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    .game-cover-card:hover {
-      transform: translateY(-4px);
-      border-color: rgba(242,196,90,0.65);
-      box-shadow: 0 18px 36px rgba(0,0,0,0.38);
-    }
-    .game-cover-img {
-      width: 100%; max-width: 240px; aspect-ratio: 3 / 4; object-fit: contain;
-      border-radius: 16px; filter: drop-shadow(0 12px 20px rgba(0,0,0,0.45));
-    }
-    .game-cover-title { font-size: 19px; font-weight: 900; letter-spacing: -0.01em; }
+    .game-cover-card:hover { transform: translateY(-4px); border-color: rgba(242,196,90,0.65); box-shadow: 0 18px 36px rgba(0,0,0,0.38); }
+    .game-cover-img { width: 100%; max-width: 240px; aspect-ratio: 3 / 4; object-fit: contain; border-radius: 16px; filter: drop-shadow(0 12px 20px rgba(0,0,0,0.45)); }
+    .game-cover-title { font-size: 19px; font-weight: 900; }
     .game-cover-sub { font-size: 13px; color: var(--muted); }
 
     .panel { background: var(--surface-2); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
@@ -99,8 +91,11 @@
     .clickable { cursor: pointer; }
     .clickable:hover .card-img { transform: translateY(-7px); transition: transform 0.14s ease; }
     .chip { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
-    .overlay { position: fixed; inset: 0; z-index: 950; background: rgba(5,13,10,0.86); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 20px; }
+    .overlay { position: fixed; inset: 0; z-index: 950; background: rgba(5,13,10,0.88); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 20px; }
     .overlay.show { display: flex; }
+    .end-banner { font-size: 40px; font-weight: 900; padding: 18px 30px; border-radius: 22px; }
+    .end-banner.win { color: #0b2417; background: var(--win); box-shadow: 0 0 50px rgba(63,208,130,0.55); }
+    .end-banner.lose { color: #fff; background: var(--danger); box-shadow: 0 0 50px rgba(224,82,82,0.55); }
     .toast-31 { position: fixed; inset: 0; z-index: 920; display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity 0.45s ease; }
     .toast-31.visible { opacity: 1; }
     .toast-31-box { padding: 24px 42px; border-radius: 22px; font-size: 36px; font-weight: 900; }
@@ -117,8 +112,8 @@
     <button id="endFrom31Btn" class="danger" style="display:none">Termina partita</button>
   </div>
 
-  <div id="winOverlay" class="overlay">
-    <div style="font-size:44px;font-weight:900;color:var(--gold)">Hai vinto</div>
+  <div id="endOverlay" class="overlay">
+    <div id="endBanner" class="end-banner win">Hai vinto</div>
     <div class="row">
       <button id="winNewBtn" style="display:none">Nuova partita</button>
       <button id="winHomeBtn" class="ghost">Torna ai giochi</button>
@@ -275,13 +270,13 @@
         </div>
         <div class="felt">
           <div style="width:100%">
-            <div class="muted">Tavolo</div>
+            <div class="muted" id="centerLabel">Tavolo</div>
             <div id="trickCards" class="cards"></div>
           </div>
         </div>
         <div id="headBar" class="panel stack" style="display:none">
-          <div class="muted">Carta in testa</div>
-          <div id="headCards" class="cards"></div>
+          <div class="muted">La tua carta</div>
+          <div id="myHeadCard" class="cards"></div>
           <div class="row">
             <button id="headYesBtn">Prendo</button>
             <button id="headNoBtn" class="ghost">Non prendo</button>
@@ -313,10 +308,27 @@
     let state = null;
     let lastToastId = "";
     let lastTurnKey = "";
+    let lastRoundSoundKey = "";
+    let lastTrickSoundSeq = 0;
     let audioCtx = null;
-    const knockAudio = new Audio("/suoni/bussa.mp3");
 
-    function playTone(freq, duration = 0.12, type = "sine", delay = 0) {
+    const sounds = {
+      knock: new Audio("/suoni/bussa.mp3"),
+      reveal: new Audio("/suoni/scopri-carta.mp3"),
+      playCard: new Audio("/suoni/gioca-carta.mp3"),
+      trickWin: new Audio("/suoni/presa-scommessa.mp3"),
+      reshuffle: new Audio("/suoni/mescola-mazzo.mp3"),
+      draw31: new Audio("/suoni/pesca-31.mp3")
+    };
+
+    function playSound(name, fallbackFn) {
+      const a = sounds[name];
+      if (!a) return fallbackFn && fallbackFn();
+      a.currentTime = 0;
+      a.play().catch(() => fallbackFn && fallbackFn());
+    }
+
+    function playTone(freq, duration = 0.14, type = "sine", delay = 0) {
       try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return;
@@ -333,6 +345,16 @@
         osc.connect(gain); gain.connect(audioCtx.destination);
         osc.start(now); osc.stop(now + duration + 0.02);
       } catch (_) {}
+    }
+
+    function playRoundResultSound(lostLives) {
+      if (lostLives > 0) {
+        playTone(230, 0.18, "sawtooth", 0);
+        playTone(165, 0.24, "sawtooth", 0.15);
+      } else {
+        playTone(660, 0.12, "triangle", 0);
+        playTone(880, 0.18, "triangle", 0.11);
+      }
     }
 
     function renderQrSvg(text) {
@@ -451,7 +473,12 @@
     el("endGameBtn").onclick = askEnd;
     el("endFrom31Btn").onclick = askEnd;
     el("winHomeBtn").onclick = () => { location.href = location.pathname; };
-    el("winNewBtn").onclick = () => { el("winOverlay").classList.remove("show"); socket.emit("game:start"); };
+    el("winNewBtn").onclick = () => { el("endOverlay").classList.remove("show"); socket.emit("game:start"); };
+
+    function draw31(source) {
+      playSound("draw31", () => playTone(520, 0.08, "sine", 0));
+      socket.emit("turn:draw", { source });
+    }
 
     function cardHtml(c, clickAttr = "", isBack = false) {
       const cls = clickAttr ? "clickable" : "";
@@ -514,15 +541,40 @@
       const isMyTurn = cur && cur.id === s.yourId;
       el("turnBanner").textContent = s.phase === "playing" && cur ? (isMyTurn ? "Tocca a te" : `Turno di ${cur.name}`) : (s.lastEvent || "");
       el("nextRoundBtn").style.display = isHost && s.phase === "round_over" ? "block" : "none";
-      el("winOverlay").classList.toggle("show", s.phase === "finished" && s.winnerId === s.yourId);
+
+      const isFinished = s.phase === "finished" && Boolean(s.winnerId);
+      el("endOverlay").classList.toggle("show", isFinished);
+      if (isFinished) {
+        const iWon = s.winnerId === s.yourId;
+        el("endBanner").textContent = iWon ? "Hai vinto" : `${s.winnerName || "Un giocatore"} ha vinto`;
+        el("endBanner").className = `end-banner ${iWon ? "win" : "lose"}`;
+      }
       el("winNewBtn").style.display = isHost ? "inline-block" : "none";
 
       if (s.lastSoundCue === "knock") {
-        knockAudio.currentTime = 0;
-        knockAudio.play().catch(() => { playTone(150, 0.09, "square", 0); playTone(125, 0.12, "square", 0.14); });
+        playSound("knock", () => { playTone(150, 0.09, "square", 0); playTone(125, 0.12, "square", 0.14); });
+      } else if (s.lastSoundCue === "reshuffle") {
+        playSound("reshuffle", () => { playTone(320, 0.08, "triangle", 0); playTone(390, 0.08, "triangle", 0.09); });
+      } else if (s.lastSoundCue === "play_card") {
+        playSound("playCard", () => playTone(480, 0.07, "sine", 0));
+      } else if (s.lastSoundCue === "trick_win" && s.lastTrickWinnerId === s.yourId && s.trickSeq !== lastTrickSoundSeq) {
+        lastTrickSoundSeq = s.trickSeq;
+        playSound("trickWin", () => { playTone(587, 0.1, "triangle", 0); playTone(784, 0.15, "triangle", 0.1); });
+      } else if (s.lastSoundCue === "reveal_end") {
+        const rk = `${s.handNumber}-reveal`;
+        if (rk !== lastRoundSoundKey) {
+          lastRoundSoundKey = rk;
+          playSound("reveal", () => playTone(520, 0.14, "sine", 0));
+          setTimeout(() => playRoundResultSound(s.yourLostLives || 0), 350);
+        }
       } else if (s.lastSoundCue === "round_end") {
-        playTone(440, 0.12, "triangle", 0); playTone(587, 0.16, "triangle", 0.12);
+        const rk = `${s.handNumber}-end`;
+        if (rk !== lastRoundSoundKey) {
+          lastRoundSoundKey = rk;
+          playRoundResultSound(s.yourLostLives || 0);
+        }
       }
+
       const turnKey = `${s.handNumber}-${s.phase}-${s.turnIndex}`;
       if (isMyTurn && turnKey !== lastTurnKey) {
         playTone(660, 0.1, "sine", 0); playTone(880, 0.12, "sine", 0.09);
@@ -562,8 +614,8 @@
         }
         const hasDrawn = Boolean(s.drawnCard);
         el("knock31Btn").disabled = !isMyTurn || hasDrawn || Boolean(s.knockerId);
-        el("deck31").innerHTML = s.deckCount > 0 ? cardHtml(null, isMyTurn && !hasDrawn ? `onclick="socket.emit('turn:draw',{source:'deck'})"` : "", true) : `<span class="chip">Vuoto</span>`;
-        el("discard31").innerHTML = s.discardTop ? cardHtml(s.discardTop, isMyTurn && !hasDrawn ? `onclick="socket.emit('turn:draw',{source:'discard'})"` : "", false) : `<span class="chip">Vuoto</span>`;
+        el("deck31").innerHTML = s.deckCount > 0 ? cardHtml(null, isMyTurn && !hasDrawn ? `onclick="draw31('deck')"` : "", true) : `<span class="chip">Vuoto</span>`;
+        el("discard31").innerHTML = s.discardTop ? cardHtml(s.discardTop, isMyTurn && !hasDrawn ? `onclick="draw31('discard')"` : "", false) : `<span class="chip">Vuoto</span>`;
         el("hand31").innerHTML = (s.yourHand || []).map((c, i) => cardHtml(c, isMyTurn && hasDrawn ? `onclick="socket.emit('turn:discard',{index:${i}})"` : "", false)).join("");
         el("drawn31Wrap").style.display = hasDrawn ? "block" : "none";
         if (hasDrawn) el("drawn31").innerHTML = cardHtml(s.drawnCard, `onclick="socket.emit('turn:discard',{index:'drawn'})"`, false);
@@ -586,16 +638,22 @@
           }).join("");
         }
 
-        el("trickCards").innerHTML = (s.trickPlays || []).map((tp) => `<div><div class="muted">${tp.playerName}</div>${cardHtml(tp.card)}</div>`).join("");
-        const showHead = s.phase === "head_decision" && me && me.lives > 0;
-        el("headBar").style.display = showHead ? "flex" : "none";
-        el("handScommessaWrap").style.display = showHead ? "none" : "block";
-        if (showHead) {
+        const isHeadRound = s.cardsPerHand === 1 && me && me.lives > 0;
+        if (isHeadRound) {
+          el("centerLabel").textContent = "Tavolo";
           const others = s.players.filter((p) => p.lives > 0 && p.id !== s.yourId);
-          el("headCards").innerHTML = cardHtml(null, "", true) + others.map((o) => `<div><div class="muted">${o.name}</div>${o.headCard ? cardHtml(o.headCard) : ""}</div>`).join("");
+          el("trickCards").innerHTML = others.map((o) => `<div><div class="muted">${o.name}</div>${o.headCard ? cardHtml(o.headCard) : cardHtml(null, "", true)}</div>`).join("");
+          el("headBar").style.display = "flex";
+          el("handScommessaWrap").style.display = "none";
+          const revealed = s.headRevealed && s.yourHeadCard;
+          el("myHeadCard").innerHTML = revealed ? cardHtml(s.yourHeadCard) : cardHtml(null, "", true);
           el("headYesBtn").disabled = Boolean(me.headChoice);
           el("headNoBtn").disabled = Boolean(me.headChoice);
         } else {
+          el("centerLabel").textContent = "Tavolo";
+          el("trickCards").innerHTML = (s.trickPlays || []).map((tp) => `<div><div class="muted">${tp.playerName}</div>${cardHtml(tp.card)}</div>`).join("");
+          el("headBar").style.display = "none";
+          el("handScommessaWrap").style.display = "block";
           const canPlay = s.phase === "playing" && isMyTurn && !s.pendingSpecial;
           el("handScommessa").innerHTML = (s.yourHand || []).map((c, i) => cardHtml(c, canPlay ? `onclick="socket.emit('scommessa:play',{index:${i},mode:'max'})"` : "", false)).join("");
         }
