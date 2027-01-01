@@ -45,91 +45,30 @@
     select option { background: #0e261d; color: var(--text); }
 
     .stepper {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      height: 44px;
-      background: rgba(255,255,255,0.07);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
+      position: relative; display: inline-flex; align-items: center; height: 44px;
+      background: rgba(255,255,255,0.07); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
       transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    .stepper:focus-within {
-      border-color: rgba(242,196,90,0.75);
-      box-shadow: 0 0 0 3px rgba(242,196,90,0.16);
-    }
+    .stepper:focus-within { border-color: rgba(242,196,90,0.75); box-shadow: 0 0 0 3px rgba(242,196,90,0.16); }
     .stepper.wide { width: 100%; }
     .stepper input[type="number"] {
-      -moz-appearance: textfield;
-      appearance: textfield;
-      background: transparent;
-      border: 0;
-      border-radius: 0;
-      height: 100%;
-      width: 66px;
-      padding: 0 8px 0 12px;
-      font-size: 15px;
-      font-weight: 700;
-      text-align: center;
-      outline: none;
+      -moz-appearance: textfield; appearance: textfield; background: transparent; border: 0; border-radius: 0;
+      height: 100%; width: 66px; padding: 0 8px 0 12px; font-size: 15px; font-weight: 700; text-align: center; outline: none;
     }
-    .stepper.wide input[type="number"] {
-      flex: 1;
-      width: auto;
-      text-align: left;
-      padding-left: 14px;
-    }
+    .stepper.wide input[type="number"] { flex: 1; width: auto; text-align: left; padding-left: 14px; }
     .stepper input[type="number"]::-webkit-outer-spin-button,
-    .stepper input[type="number"]::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
-    }
-    .stepper-unit {
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
-      padding-right: 10px;
-      user-select: none;
-    }
-    .stepper-arrows {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      border-left: 1px solid var(--border);
-      background: rgba(255,255,255,0.04);
-    }
+    .stepper input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .stepper-unit { color: var(--muted); font-size: 13px; font-weight: 600; padding-right: 10px; user-select: none; }
+    .stepper-arrows { display: flex; flex-direction: column; height: 100%; border-left: 1px solid var(--border); background: rgba(255,255,255,0.04); }
     .stepper-btn {
-      flex: 1;
-      width: 34px;
-      padding: 0;
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      color: var(--text);
-      font-size: 10px;
-      line-height: 1;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      flex: 1; width: 34px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text);
+      font-size: 10px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
       transition: background 0.14s ease, color 0.14s ease;
     }
-    .stepper-btn + .stepper-btn {
-      border-top: 1px solid var(--border);
-    }
-    .stepper-btn:hover:not(:disabled) {
-      background: rgba(242,196,90,0.22);
-      color: var(--gold);
-    }
-    .stepper-btn:active:not(:disabled) {
-      background: rgba(242,196,90,0.34);
-    }
-    .stepper-btn:disabled {
-      opacity: 0.28;
-      cursor: not-allowed;
-      text-decoration: none;
-    }
+    .stepper-btn + .stepper-btn { border-top: 1px solid var(--border); }
+    .stepper-btn:hover:not(:disabled) { background: rgba(242,196,90,0.22); color: var(--gold); }
+    .stepper-btn:active:not(:disabled) { background: rgba(242,196,90,0.34); }
+    .stepper-btn:disabled { opacity: 0.28; cursor: not-allowed; text-decoration: none; }
 
     button {
       border: 0; border-radius: 12px; padding: 12px 16px; font-size: 15px; font-weight: 700;
@@ -165,19 +104,25 @@
     .muted { color: var(--muted); font-size: 13px; }
     .lobby-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
     .qr-wrap { background: #fff; padding: 8px; border-radius: 14px; display: inline-flex; }
-    .grid-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .grid-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
     .p-card {
       background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 14px; padding: 11px 12px;
-      display: flex; flex-direction: column; gap: 6px;
+      display: flex; flex-direction: column; gap: 7px;
     }
+    .p-card.host-card { border-color: rgba(242,196,90,0.45); }
     .p-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
     .p-card.active { border-color: var(--gold); background: rgba(242,196,90,0.14); box-shadow: 0 0 18px rgba(242,196,90,0.25); }
     .p-card.knocker { border-color: #f59e0b; box-shadow: inset 0 0 0 1px rgba(245,158,11,0.35); }
     .mini-badges { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
     .mini-badge { background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .mini-badge.host { background: rgba(242,196,90,0.2); color: #fde68a; font-weight: 700; }
     .mini-badge.bot { background: rgba(125,211,252,0.16); color: #bae6fd; font-weight: 700; }
     .mini-badge.knock { background: rgba(245,158,11,0.22); color: #fde68a; font-weight: 700; }
     .mini-badge.loss { background: rgba(224,82,82,0.25); color: #fecaca; font-weight: 700; }
+    .transfer-btn {
+      margin-top: 2px; padding: 6px 10px; font-size: 12px; border-radius: 10px;
+      background: rgba(242,196,90,0.14); color: var(--gold); border: 1px solid rgba(242,196,90,0.45);
+    }
 
     .rules-tabs { display: flex; gap: 8px; margin-bottom: 4px; }
     .rules-body { max-height: 70vh; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 10px; }
@@ -267,9 +212,7 @@
     }
     .life-flash.play { animation: lifeLossFlash 0.78s ease-out forwards; }
 
-    #fireworksCanvas {
-      position: fixed; inset: 0; z-index: 945; pointer-events: none; display: none;
-    }
+    #fireworksCanvas { position: fixed; inset: 0; z-index: 945; pointer-events: none; display: none; }
     #fireworksCanvas.show { display: block; }
 
     .overlay { position: fixed; inset: 0; z-index: 950; background: rgba(5,13,10,0.88); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 20px; }
@@ -305,7 +248,7 @@
   <div id="endOverlay" class="overlay">
     <div id="endBanner" class="end-banner win">Hai vinto</div>
     <div class="row">
-      <button id="winNewBtn" style="display:none">Nuova partita</button>
+      <button id="winNewBtn">Nuova partita</button>
       <button id="winHomeBtn" class="ghost">Torna ai giochi</button>
     </div>
   </div>
@@ -577,9 +520,11 @@
     const el = (id) => document.getElementById(id);
     const FIST_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v4"></path><path d="M11 10V5a2 2 0 0 1 4 0v5"></path><path d="M15 10V7a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-2a2 2 0 0 1 4 0"></path></svg>`;
     const BOT_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"></rect><line x1="12" y1="3" x2="12" y2="7"></line><circle cx="9" cy="13" r="1.3" fill="#7dd3fc"></circle><circle cx="15" cy="13" r="1.3" fill="#7dd3fc"></circle><line x1="9" y1="16.5" x2="15" y2="16.5"></line></svg>`;
+    const CROWN_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="#f2c45a" stroke="#f2c45a" stroke-width="1.6" stroke-linejoin="round" aria-label="Host"><path d="M3 18l1.5-10 5.5 4.5L12 5l2 7.5L19.5 8 21 18H3zm0 2h18v2H3v-2z"></path></svg>`;
 
-    function playerNameHtml(p) {
-      return `<span class="p-name">${p.isBot ? BOT_ICON : ""}<span>${p.name}</span></span>`;
+    function playerNameHtml(p, hostId = null) {
+      const isHost = hostId && p.id === hostId;
+      return `<span class="p-name">${isHost ? CROWN_ICON : ""}${p.isBot ? BOT_ICON : ""}<span>${p.name}</span></span>`;
     }
 
     function syncStepper(input) {
@@ -734,15 +679,9 @@
         fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
         fwParticles = fwParticles.filter((pt) => pt.alpha > 0.02);
         for (const pt of fwParticles) {
-          pt.x += pt.vx;
-          pt.y += pt.vy;
-          pt.vy += 0.07;
-          pt.alpha *= 0.965;
-          fwCtx.globalAlpha = pt.alpha;
-          fwCtx.fillStyle = pt.color;
-          fwCtx.beginPath();
-          fwCtx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2);
-          fwCtx.fill();
+          pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.07; pt.alpha *= 0.965;
+          fwCtx.globalAlpha = pt.alpha; fwCtx.fillStyle = pt.color;
+          fwCtx.beginPath(); fwCtx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2); fwCtx.fill();
         }
         fwCtx.globalAlpha = 1;
         fwRaf = requestAnimationFrame(tick);
@@ -779,43 +718,32 @@
       el("endOverlay").classList.remove("show", "win-overlay", "lose-overlay");
     }
 
-    function showFinalEndOverlay(iWon, winnerName, isHost) {
+    function showFinalEndOverlay(iWon, winnerName) {
       el("endOverlay").classList.add("show");
       el("endOverlay").classList.toggle("win-overlay", iWon);
       el("endOverlay").classList.toggle("lose-overlay", !iWon);
       el("endBanner").textContent = iWon ? "Hai vinto" : `${winnerName || "Un giocatore"} ha vinto`;
       el("endBanner").className = `end-banner ${iWon ? "win" : "lose"}`;
-      el("winNewBtn").style.display = isHost ? "inline-flex" : "none";
+      el("winNewBtn").style.display = "inline-flex";
       document.body.classList.toggle("win-theme", iWon);
       document.body.classList.toggle("lose-theme", !iWon);
       el("felt31").classList.toggle("win-felt", iWon);
       el("feltScommessa").classList.toggle("win-felt", iWon);
-      if (iWon) {
-        startFireworks();
-        startLoopSound("victoryLoop");
-      } else {
-        stopFireworks();
-        startLoopSound("gameOverLoop");
-      }
+      if (iWon) { startFireworks(); startLoopSound("victoryLoop"); }
+      else { stopFireworks(); startLoopSound("gameOverLoop"); }
     }
 
-    function cardImgSrc(c) {
-      return `/carte/${c.fileCode || c.num}${SUIT_FILE[c.suit] || "d"}.jpg`;
-    }
+    function cardImgSrc(c) { return `/carte/${c.fileCode || c.num}${SUIT_FILE[c.suit] || "d"}.jpg`; }
 
     function spawnFlyingCard(src, fromRect, toRect, duration = 340, extraClass = "") {
       if (!fromRect || !toRect) return;
       const img = document.createElement("img");
-      img.src = src;
-      img.className = `fx-card ${extraClass}`;
-      img.style.left = `${fromRect.left}px`;
-      img.style.top = `${fromRect.top}px`;
+      img.src = src; img.className = `fx-card ${extraClass}`;
+      img.style.left = `${fromRect.left}px`; img.style.top = `${fromRect.top}px`;
       img.style.transition = `transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${duration}ms ease`;
       document.body.appendChild(img);
       requestAnimationFrame(() => {
-        const dx = toRect.left - fromRect.left;
-        const dy = toRect.top - fromRect.top;
-        img.style.transform = `translate(${dx}px, ${dy}px) scale(0.92)`;
+        img.style.transform = `translate(${toRect.left - fromRect.left}px, ${toRect.top - fromRect.top}px) scale(0.92)`;
         img.style.opacity = "0.12";
       });
       setTimeout(() => img.remove(), duration + 60);
@@ -824,15 +752,12 @@
     function pulsePileGlow(wrapId) {
       const w = el(wrapId);
       if (!w) return;
-      w.classList.remove("pile-glow");
-      void w.offsetWidth;
-      w.classList.add("pile-glow");
+      w.classList.remove("pile-glow"); void w.offsetWidth; w.classList.add("pile-glow");
       setTimeout(() => w.classList.remove("pile-glow"), 700);
     }
 
     function renderQrSvg(text) {
-      const size = 21;
-      const cells = [];
+      const size = 21, cells = [];
       let h = 2166136261;
       for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
       const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
@@ -841,13 +766,9 @@
         const bc = c >= size - 7 ? c - (size - 7) : c;
         return (br === 0 || br === 6 || bc === 0 || bc === 6 || (br >= 2 && br <= 4 && bc >= 2 && bc <= 4)) ? 1 : 0;
       };
-      for (let r = 0; r < size; r++) {
-        for (let c = 0; c < size; c++) {
-          const dark = isFinder(r, c)
-            ? finderVal(r, c) === 1
-            : (((h >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13 + text.charCodeAt(c % text.length))) & 1) === 1;
-          if (dark) cells.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="#111"/>`);
-        }
+      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+        const dark = isFinder(r, c) ? finderVal(r, c) === 1 : (((h >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13 + text.charCodeAt(c % text.length))) & 1) === 1;
+        if (dark) cells.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="#111"/>`);
       }
       el("qrBox").innerHTML = `<svg width="76" height="76" viewBox="0 0 ${size} ${size}">${cells.join("")}</svg>`;
     }
@@ -859,16 +780,10 @@
       const bots = inRoom ? state.botCountSetting : Math.max(0, Number(el("createBots").value) || 0);
       const timerOn = inRoom ? Boolean(state.timerEnabled) : Boolean(el("createTimerEnabled").checked);
       const timerSec = inRoom ? state.turnTimerSetting : Math.max(5, Number(el("createTimerSec").value) || 30);
-      const rawLadder = inRoom && state.scommessaSettings
-        ? (state.scommessaSettings.ladderMode || (state.scommessaSettings.ladderBounce ? "bounce" : "one"))
-        : el("ladderModeSel").value;
+      const rawLadder = inRoom && state.scommessaSettings ? (state.scommessaSettings.ladderMode || (state.scommessaSettings.ladderBounce ? "bounce" : "one")) : el("ladderModeSel").value;
       const scommessaCfg = inRoom && state.scommessaSettings
         ? { ...state.scommessaSettings, ladderMode: rawLadder }
-        : {
-            specialCard: el("specialCardSel").value,
-            ladderMode: rawLadder,
-            leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked)
-          };
+        : { specialCard: el("specialCardSel").value, ladderMode: rawLadder, leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) };
       return { inRoom, game, lives, bots, timerOn, timerSec, scommessaCfg };
     }
 
@@ -880,60 +795,19 @@
 
     function buildRulesSections(ctx) {
       const { inRoom, game, lives, bots, timerOn, timerSec, scommessaCfg } = ctx;
-      const sections = [];
       if (game === "31") {
-        sections.push({
-          title: "Obiettivo e punteggio",
-          items: [
-            "Hai sempre 3 carte in mano. Il punteggio vale la somma più alta delle carte dello stesso seme (Denari, Coppe, Spade o Bastoni).",
-            "Valori: Asso = 11, Figure = 10, numeri 2–7 = valore nominale.",
-            "L'ordine del primo giocatore ruota a ogni mano (mano 1 -> giocatore 1, mano 2 -> giocatore 2, ecc.)."
-          ]
-        });
-        sections.push({
-          title: "Come si svolge il turno",
-          items: [
-            "Pesca dal mazzo o dagli scarti (il mazzo d'origine si illumina per tutti), poi scarta una carta: la nuova carta prende il posto di quella scartata.",
-            "Con 31 servito puoi chiamare 31: si apre la schermata dedicata (con la X per chiuderla e vedere le carte) e parte la musica finché non la chiudi.",
-            "Bussare: ogni altro giocatore vivo fa un ultimo giro, poi chi ha il punteggio più basso perde 1 vita."
-          ]
-        });
-        sections.push({
-          title: inRoom ? "Configurazione di questa partita" : "Opzioni di creazione",
-          items: [
-            `Vite (${lives}): vite iniziali per giocatore (default 3).`,
-            `Bot (${bots}): avversari automatici con nomi sorteggiati (default 0, fino a 8 totali).`,
-            timerOn ? `Timer turno (${timerSec} sec): pesca/scarto automatico alla scadenza.` : "Timer turno (disattivo): nessun limite di tempo."
-          ]
-        });
-      } else {
-        const jollyTxt = scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
-        sections.push({
-          title: "Obiettivo e prese",
-          items: [
-            "Dichiari quante prese farai nella mano; a fine mano perdi tante vite quanta è la distanza tra scommessa e prese.",
-            "La somma delle scommesse non può pareggiare le carte distribuite."
-          ]
-        });
-        sections.push({
-          title: "Carta in testa",
-          items: [
-            "Nella mano da 1 carta vedi le carte degli altri e scegli se Prendere o Non prendere la più alta."
-          ]
-        });
-        sections.push({
-          title: inRoom ? "Configurazione di questa partita" : "Opzioni e varianti di Scommessa",
-          items: [
-            `Vite (${lives}): vite iniziali per giocatore (default 2).`,
-            `Bot (${bots}): avversari automatici con nomi sorteggiati (default 0, fino a 6 totali).`,
-            timerOn ? `Timer turno (${timerSec} sec): gestione automatica alla scadenza.` : "Timer turno (disattivo): nessun limite di tempo.",
-            `Jolly (${jollyTxt}): massimo o minimo assoluto a tua scelta (tranne nella mano da 1 carta).`,
-            ladderLabel(scommessaCfg.ladderMode),
-            scommessaCfg.leaderFollowsTrick ? "Chi prende inizia (attivo): chi vince apre la presa successiva." : "Chi prende inizia (disattivo): rotazione fissa."
-          ]
-        });
+        return [
+          { title: "Obiettivo e punteggio", items: ["Hai sempre 3 carte in mano. Il punteggio vale la somma più alta delle carte dello stesso seme.", "Valori: Asso = 11, Figure = 10, numeri 2–7 = valore nominale.", "L'ordine del primo giocatore ruota a ogni mano."] },
+          { title: "Come si svolge il turno", items: ["Pesca dal mazzo o dagli scarti, poi scarta una carta.", "Con 31 servito puoi chiamare 31.", "Bussare: ogni altro giocatore vivo fa un ultimo giro, poi chi ha il punteggio più basso perde 1 vita."] },
+          { title: inRoom ? "Configurazione di questa partita" : "Opzioni di creazione", items: [`Vite (${lives}): vite iniziali per giocatore.`, `Bot (${bots}): avversari automatici con nomi sorteggiati.`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo)."] }
+        ];
       }
-      return sections;
+      const jollyTxt = scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
+      return [
+        { title: "Obiettivo e prese", items: ["Dichiari quante prese farai nella mano; a fine mano perdi tante vite quanta è la distanza tra scommessa e prese.", "La somma delle scommesse non può pareggiare le carte distribuite."] },
+        { title: "Carta in testa", items: ["Nella mano da 1 carta vedi le carte degli altri e scegli se Prendere o Non prendere la più alta."] },
+        { title: inRoom ? "Configurazione di questa partita" : "Opzioni e varianti di Scommessa", items: [`Vite (${lives}).`, `Bot (${bots}).`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo).", `Jolly (${jollyTxt}).`, ladderLabel(scommessaCfg.ladderMode), scommessaCfg.leaderFollowsTrick ? "Chi prende inizia (attivo)." : "Chi prende inizia (disattivo)."] }
+      ];
     }
 
     function buildSuitsTabHtml(ctx) {
@@ -943,57 +817,12 @@
         { key: "Spade", code: "s", rank: "3° seme" },
         { key: "Bastoni", code: "b", rank: "4° seme" }
       ];
-      const orderCards = suits.map((s) => `
-        <div class="suit-order-item">
-          <img src="/carte/7${s.code}.jpg" alt="7 di ${s.key}" class="suit-order-img" />
-          <span class="suit-rank-lbl">${s.rank}</span>
-          <span class="suit-name-lbl">${s.key}</span>
-        </div>
-      `).join("");
-
+      const orderCards = suits.map((s) => `<div class="suit-order-item"><img src="/carte/7${s.code}.jpg" alt="7 di ${s.key}" class="suit-order-img" /><span class="suit-rank-lbl">${s.rank}</span><span class="suit-name-lbl">${s.key}</span></div>`).join("");
       if (ctx.game === "scommessa") {
         const isAsso = ctx.scommessaCfg.specialCard === "asso";
-        const jollyName = isAsso ? "Asso di Denari" : "Re di Denari";
-        const jollyImg = isAsso ? "/carte/1d.jpg" : "/carte/10d.jpg";
-        return `
-          <div class="rules-cat">
-            <h3>Ordine dei semi (Scommessa)</h3>
-            <div class="muted">Esempio estetico con il 7 di ciascun seme, da sinistra a destra:</div>
-            <div class="suit-order-grid">${orderCards}</div>
-          </div>
-          <div class="rules-cat">
-            <h3>Jolly attivo</h3>
-            <div class="jolly-preview">
-              <img src="${jollyImg}" alt="${jollyName}" class="jolly-preview-img" />
-              <div style="font-size:14px;line-height:1.45">
-                <strong>${jollyName}</strong><br />
-                Quando lo giochi puoi scegliere se farlo valere massimo assoluto (batte tutto) o minimo assoluto (perde contro tutto), tranne nella mano da 1 carta.
-              </div>
-            </div>
-          </div>
-        `;
+        return `<div class="rules-cat"><h3>Ordine dei semi (Scommessa)</h3><div class="suit-order-grid">${orderCards}</div></div><div class="rules-cat"><h3>Jolly attivo</h3><div class="jolly-preview"><img src="${isAsso ? "/carte/1d.jpg" : "/carte/10d.jpg"}" alt="Jolly" class="jolly-preview-img" /><div style="font-size:14px"><strong>${isAsso ? "Asso di Denari" : "Re di Denari"}</strong><br />Massimo o minimo assoluto a tua scelta (tranne nella mano da 1 carta).</div></div></div>`;
       }
-
-      return `
-        <div class="rules-cat">
-          <h3>Ordine dei semi (31)</h3>
-          <div class="muted">Esempio estetico con il 7 di ciascun seme, da sinistra a destra (non c'è gerarchia tra semi):</div>
-          <div class="suit-order-grid">${orderCards}</div>
-        </div>
-        <div class="rules-cat">
-          <h3>Valori delle carte</h3>
-          <table class="rules-table">
-            <thead><tr><th>Carta</th><th>Punti</th></tr></thead>
-            <tbody>
-              <tr><td>Asso (A)</td><td>11</td></tr>
-              <tr><td>2 – 7</td><td>Valore nominale</td></tr>
-              <tr><td>Fante (F)</td><td>10</td></tr>
-              <tr><td>Cavallo (C)</td><td>10</td></tr>
-              <tr><td>Re (R)</td><td>10</td></tr>
-            </tbody>
-          </table>
-        </div>
-      `;
+      return `<div class="rules-cat"><h3>Ordine dei semi (31)</h3><div class="suit-order-grid">${orderCards}</div></div><div class="rules-cat"><h3>Valori delle carte</h3><table class="rules-table"><thead><tr><th>Carta</th><th>Punti</th></tr></thead><tbody><tr><td>Asso (A)</td><td>11</td></tr><tr><td>2 – 7</td><td>Valore nominale</td></tr><tr><td>Fante / Cavallo / Re</td><td>10</td></tr></tbody></table></div>`;
     }
 
     function setRulesTab(tab) {
@@ -1007,9 +836,7 @@
     function openRules() {
       const ctx = getRulesContext();
       el("rulesTitle").textContent = `Regolamento · ${ctx.game === "scommessa" ? "Scommessa" : "31"}`;
-      el("rulesContent").innerHTML = buildRulesSections(ctx)
-        .map((sec) => `<div class="rules-cat"><h3>${sec.title}</h3><ul>${sec.items.map((it) => `<li>${it}</li>`).join("")}</ul></div>`)
-        .join("");
+      el("rulesContent").innerHTML = buildRulesSections(ctx).map((sec) => `<div class="rules-cat"><h3>${sec.title}</h3><ul>${sec.items.map((it) => `<li>${it}</li>`).join("")}</ul></div>`).join("");
       el("suitsContent").innerHTML = buildSuitsTabHtml(ctx);
       setRulesTab("rules");
       el("rulesModal").classList.add("show");
@@ -1035,42 +862,24 @@
     }
 
     function showGamePicker() {
-      clearEndVisuals();
-      state = null;
-      currentScreen = "picker";
-      lastCall31Key = "";
-      call31DismissedKey = "";
-      lastAction31Seq = 0;
+      clearEndVisuals(); state = null; currentScreen = "picker"; lastCall31Key = ""; call31DismissedKey = ""; lastAction31Seq = 0;
       el("mainShell").classList.remove("my-turn-glow");
       el("appTitle").textContent = "Giochi di carte";
       el("gamePicker").style.display = "grid";
-      el("authScreen").style.display = "none";
-      el("lobbyScreen").style.display = "none";
-      el("gameScreen").style.display = "none";
-      el("infoBtn").style.display = "none";
-      el("backGamesBtn").style.display = "none";
-      el("leaveLobbyBtn").style.display = "none";
-      el("endGameBtn").style.display = "none";
+      el("authScreen").style.display = "none"; el("lobbyScreen").style.display = "none"; el("gameScreen").style.display = "none";
+      el("infoBtn").style.display = "none"; el("backGamesBtn").style.display = "none"; el("leaveLobbyBtn").style.display = "none"; el("endGameBtn").style.display = "none";
       el("call31Overlay").classList.remove("show");
     }
 
     function openAuth(game) {
-      clearEndVisuals();
-      selectedGame = game;
-      currentScreen = "auth";
+      clearEndVisuals(); selectedGame = game; currentScreen = "auth";
       el("appTitle").textContent = game === "scommessa" ? "Scommessa" : "31";
-      el("gamePicker").style.display = "none";
-      el("authScreen").style.display = "flex";
-      el("authActions").style.display = "flex";
-      el("infoBtn").style.display = "inline-flex";
-      el("backGamesBtn").style.display = "inline-block";
-      el("leaveLobbyBtn").style.display = "none";
+      el("gamePicker").style.display = "none"; el("authScreen").style.display = "flex"; el("authActions").style.display = "flex";
+      el("infoBtn").style.display = "inline-flex"; el("backGamesBtn").style.display = "inline-block"; el("leaveLobbyBtn").style.display = "none";
       el("createLives").value = game === "scommessa" ? 2 : 3;
       el("createBots").value = 0;
       el("createBots").setAttribute("max", game === "scommessa" ? 5 : 7);
-      syncStepper(el("createLives"));
-      syncStepper(el("createBots"));
-      syncStepper(el("createTimerSec"));
+      syncStepper(el("createLives")); syncStepper(el("createBots")); syncStepper(el("createTimerSec"));
       el("scommessaCreateOpts").style.display = game === "scommessa" ? "flex" : "none";
     }
 
@@ -1093,12 +902,7 @@
       socket.emit("room:create", {
         name: el("nameInput").value, game: selectedGame, lives: el("createLives").value,
         botCount: el("createBots").value, timerEnabled: el("createTimerEnabled").checked, turnTimer: el("createTimerSec").value,
-        scommessaSettings: {
-          specialCard: el("specialCardSel").value,
-          ladderMode,
-          ladderBounce: ladderMode === "bounce",
-          leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked)
-        }
+        scommessaSettings: { specialCard: el("specialCardSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) }
       });
     };
     el("confirmJoinBtn").onclick = () => { clearEndVisuals(); socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value }); };
@@ -1110,9 +914,7 @@
       el("editBots").setAttribute("max", state.game === "scommessa" ? 5 : 7);
       el("editTimerEnabled").checked = state.timerEnabled;
       el("editTimerSec").value = state.turnTimerSetting;
-      syncStepper(el("editLives"));
-      syncStepper(el("editBots"));
-      syncStepper(el("editTimerSec"));
+      syncStepper(el("editLives")); syncStepper(el("editBots")); syncStepper(el("editTimerSec"));
       el("editTimerWrap").style.display = state.timerEnabled ? "block" : "none";
       el("editScommessaOpts").style.display = state.game === "scommessa" ? "flex" : "none";
       if (state.scommessaSettings) {
@@ -1128,14 +930,13 @@
       socket.emit("room:settings", {
         lives: el("editLives").value, botCount: el("editBots").value,
         timerEnabled: el("editTimerEnabled").checked, turnTimer: el("editTimerSec").value,
-        scommessaSettings: {
-          specialCard: el("editSpecialSel").value,
-          ladderMode,
-          ladderBounce: ladderMode === "bounce",
-          leaderFollowsTrick: Boolean(el("editLeaderChk").checked)
-        }
+        scommessaSettings: { specialCard: el("editSpecialSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("editLeaderChk").checked) }
       });
       el("settingsModal").classList.remove("show");
+    };
+
+    window.transferHost = (targetId) => {
+      socket.emit("room:transfer_host", { targetId });
     };
 
     el("shareBtn").onclick = async () => {
@@ -1154,9 +955,8 @@
       call31DismissedKey = lastCall31Key;
       el("call31Overlay").classList.remove("show");
       if (pendingEndOverlay) {
-        const p = pendingEndOverlay;
-        pendingEndOverlay = null;
-        showFinalEndOverlay(p.iWon, p.winnerName, p.isHost);
+        const p = pendingEndOverlay; pendingEndOverlay = null;
+        showFinalEndOverlay(p.iWon, p.winnerName);
       }
     };
 
@@ -1177,7 +977,10 @@
     el("endGameBtn").onclick = askEnd;
     el("endFrom31Btn").onclick = askEnd;
     el("winHomeBtn").onclick = () => { clearEndVisuals(); location.href = location.pathname; };
-    el("winNewBtn").onclick = () => { clearEndVisuals(); socket.emit("game:start"); };
+    el("winNewBtn").onclick = () => {
+      clearEndVisuals();
+      socket.emit("game:new_lobby", { name: el("nameInput").value });
+    };
 
     function draw31(source) {
       playSound("draw31", () => playTone(520, 0.08, "sine", 0));
@@ -1191,7 +994,7 @@
         const target = el("discard31Wrap")?.getBoundingClientRect();
         const img = elem.querySelector("img");
         if (img && target) spawnFlyingCard(img.src, rect, target, 320);
-        else { elem.classList.add("anim-discard-up"); }
+        else elem.classList.add("anim-discard-up");
       }
       socket.emit("turn:discard", { index });
     }
@@ -1257,7 +1060,21 @@
           if (s.scommessaSettings.leaderFollowsTrick) parts.push("guida chi prende");
         }
         el("lobbySummary").textContent = parts.join(" · ");
-        el("lobbyPlayers").innerHTML = s.players.map((p) => `<div class="p-card">${playerNameHtml(p)}<div class="mini-badges"><span class="mini-badge ${p.isBot ? "bot" : ""}">${p.isBot ? `${BOT_ICON} Bot` : "Giocatore"}</span><span class="mini-badge">♥ ${p.lives}</span></div></div>`).join("");
+        el("lobbyPlayers").innerHTML = s.players.map((p) => {
+          const pIsHost = p.id === s.hostId;
+          const canTransfer = isHost && !pIsHost && !p.isBot;
+          return `
+            <div class="p-card ${pIsHost ? "host-card" : ""}">
+              ${playerNameHtml(p, s.hostId)}
+              <div class="mini-badges">
+                ${pIsHost ? `<span class="mini-badge host">${CROWN_ICON} Host</span>` : ""}
+                <span class="mini-badge ${p.isBot ? "bot" : ""}">${p.isBot ? `${BOT_ICON} Bot` : "Giocatore"}</span>
+                <span class="mini-badge">♥ ${p.lives}</span>
+              </div>
+              ${canTransfer ? `<button type="button" class="transfer-btn" onclick="transferHost('${p.id}')">Assegna host</button>` : ""}
+            </div>
+          `;
+        }).join("");
         return;
       }
 
@@ -1293,8 +1110,7 @@
         const centerX = feltRect.left + feltRect.width / 2;
         cards.forEach((img) => {
           const r = img.getBoundingClientRect();
-          const dx = centerX - (r.left + r.width / 2);
-          img.style.setProperty("--collect-x", `${dx}px`);
+          img.style.setProperty("--collect-x", `${centerX - (r.left + r.width / 2)}px`);
           img.parentElement.classList.add("anim-trick-collect");
         });
       } else if (s.lastSoundCue === "reveal_end") {
@@ -1335,7 +1151,7 @@
           badges.push(`<span class="mini-badge">Prese ${p.tricks || 0}</span>`);
           badges.push(`<span class="mini-badge">Scommessa ${p.bid ?? "-"}</span>`);
         }
-        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""}">${playerNameHtml(p)}<div class="mini-badges">${badges.join("")}</div></div>`;
+        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div></div>`;
       }).join("");
 
       const isFinished = s.phase === "finished" && Boolean(s.winnerId);
@@ -1370,11 +1186,8 @@
           if (act.source === "discard" && act.drawnCard) {
             const discRect = el("discard31Wrap")?.getBoundingClientRect();
             const handRect = el("hand31")?.getBoundingClientRect();
-            if (act.playerId === s.yourId) {
-              spawnFlyingCard(cardImgSrc(act.drawnCard), discRect, handRect, 340, "anim-draw-down");
-            } else {
-              spawnFlyingCard(cardImgSrc(act.drawnCard), discRect, { left: discRect.left, top: discRect.top - 84 }, 340, "anim-discard-up");
-            }
+            if (act.playerId === s.yourId) spawnFlyingCard(cardImgSrc(act.drawnCard), discRect, handRect, 340, "anim-draw-down");
+            else spawnFlyingCard(cardImgSrc(act.drawnCard), discRect, { left: discRect.left, top: discRect.top - 84 }, 340, "anim-discard-up");
           }
         }
 
@@ -1388,14 +1201,11 @@
         el("hand31").innerHTML = displayHand.map((c, i) => cardHtml(c, myTurn31 && hasDrawn ? `onclick="discard31(${i}, this)"` : "", false)).join("");
         el("drawn31Wrap").style.display = hasDrawn ? "block" : "none";
         if (hasDrawn) el("drawn31").innerHTML = cardHtml(s.drawnCard, `onclick="discard31('drawn', this)"`, false);
-        el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel ${r.lostLife ? "loser" : ""}"><div class="row" style="justify-content:space-between">${playerNameHtml(r)}<strong> — ${r.score} pt — ♥ ${r.lives}</strong>${r.lostLife ? `<span class="mini-badge loss">-1 vita</span>` : ""}</div><div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
+        el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel ${r.lostLife ? "loser" : ""}"><div class="row" style="justify-content:space-between">${playerNameHtml(r, s.hostId)}<strong> — ${r.score} pt — ♥ ${r.lives}</strong>${r.lostLife ? `<span class="mini-badge loss">-1 vita</span>` : ""}</div><div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
 
         if (isFinished) {
-          if (showCall31) {
-            pendingEndOverlay = { iWon, winnerName: s.winnerName, isHost };
-          } else {
-            showFinalEndOverlay(iWon, s.winnerName, isHost);
-          }
+          if (showCall31) pendingEndOverlay = { iWon, winnerName: s.winnerName };
+          else showFinalEndOverlay(iWon, s.winnerName);
         }
       } else {
         el("table31").style.display = "none";
@@ -1442,7 +1252,7 @@
         const sum = s.scommessaSummary;
         el("summaryBox").innerHTML = sum ? sum.rows.map((r) => `<div class="panel ${r.lost ? "loser" : ""}"><div class="row" style="justify-content:space-between"><strong>${r.name} — ♥ ${r.lives}</strong>${r.lost ? `<span class="mini-badge loss">-${r.lost} vita</span>` : ""}</div>${r.card ? `<div class="cards">${cardHtml(r.card)}</div>` : ""}</div>`).join("") : "";
 
-        if (isFinished) showFinalEndOverlay(iWon, s.winnerName, isHost);
+        if (isFinished) showFinalEndOverlay(iWon, s.winnerName);
       }
     });
   </script>
