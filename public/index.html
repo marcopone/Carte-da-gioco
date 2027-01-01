@@ -228,6 +228,30 @@
     }
     .cards { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
     .card-slot { position: relative; display: inline-flex; }
+    .head-card-wrap {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 8px; border-radius: 14px; background: rgba(0,0,0,0.2);
+      border: 1px solid rgba(255,255,255,0.08); min-width: 106px;
+    }
+    .head-card-wrap .head-name { font-size: 13px; font-weight: 700; color: var(--text); text-align: center; }
+    .head-card-wrap .head-decision {
+      font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.1); color: var(--gold); text-align: center;
+    }
+    .head-card-wrap.head-win .card-img {
+      outline: 4px solid #22c55e; outline-offset: 2px;
+      box-shadow: 0 0 0 3px rgba(34,197,94,0.55), 0 0 22px rgba(34,197,94,0.85);
+    }
+    .head-card-wrap.head-win .head-decision {
+      background: rgba(34,197,94,0.22); color: #bbf7d0; border: 1px solid rgba(74,222,128,0.6);
+    }
+    .head-card-wrap.head-lose .card-img {
+      outline: 4px solid #ef4444; outline-offset: 2px;
+      box-shadow: 0 0 0 3px rgba(239,68,68,0.55), 0 0 22px rgba(239,68,68,0.85);
+    }
+    .head-card-wrap.head-lose .head-decision {
+      background: rgba(239,68,68,0.25); color: #fecaca; border: 1px solid rgba(248,113,113,0.6);
+    }
     .card-img { width: 88px; height: 140px; object-fit: cover; border-radius: 12px; box-shadow: 0 10px 24px rgba(0,0,0,0.48); background: #f7f2e4; }
 
     .jolly-arrow {
@@ -314,6 +338,10 @@
     .fx-card.stolen-red {
       outline: 4px solid #ef4444; outline-offset: 2px;
       box-shadow: 0 0 0 3px rgba(239,68,68,0.7), 0 0 28px rgba(239,68,68,0.95);
+    }
+    .fx-card.stolen-drag-up {
+      outline: 4px solid #ef4444; outline-offset: 2px;
+      box-shadow: 0 0 0 3px rgba(239,68,68,0.72), 0 0 28px rgba(239,68,68,0.95);
     }
 
     @keyframes lifeLossFlash {
@@ -1468,9 +1496,11 @@
       const previewCard = unDrawAnimActive ? unDrawerPreviewCard : null;
 
       let html = handToRender.map((c, i) => {
+        const isStolenInMyHand = unDrawAnimActive && unStolenTargetIndex === i;
         const isDisc = !unDrawAnimActive && discardableSet.has(i);
         const clickAttr = (canDiscard && isDisc) ? `onclick="discardUomoNero(${i}, this)"` : "";
-        return cardHtml(c, clickAttr, false, isDisc ? "discardable-card" : "");
+        const extraCls = isStolenInMyHand ? "un-stolen-outline" : (isDisc ? "discardable-card" : "");
+        return cardHtml(c, clickAttr, false, extraCls);
       }).join("");
 
       if (previewCard) {
@@ -1485,6 +1515,62 @@
       if (!drawEv || drawEv.seq === lastUnDrawSeq) return;
       lastUnDrawSeq = drawEv.seq;
       playSound("draw31", () => playTone(520, 0.08, "sine", 0));
+
+      if (drawEv.targetId === s.yourId && drawEv.card) {
+        const baseHand = (prevState?.yourHand || s.yourHand || []).slice();
+        const insertIdx = Math.max(0, Math.min(baseHand.length, Number(drawEv.targetIndex) || 0));
+
+        const handWithStolen = baseHand.slice();
+        const alreadyThere = handWithStolen.some(
+          (c) => c && c.suit === drawEv.card.suit && c.num === drawEv.card.num && c.fileCode === drawEv.card.fileCode
+        );
+        if (!alreadyThere) {
+          handWithStolen.splice(insertIdx, 0, drawEv.card);
+        }
+        const stolenIdx = handWithStolen.findIndex(
+          (c) => c && c.suit === drawEv.card.suit && c.num === drawEv.card.num && c.fileCode === drawEv.card.fileCode
+        );
+
+        unDrawAnimActive = true;
+        unHoldHandSnapshot = handWithStolen;
+        unStolenTargetIndex = stolenIdx >= 0 ? stolenIdx : insertIdx;
+        unRevealedTargetSlot = null;
+        unRevealedTargetCard = null;
+        unDrawerPreviewCard = null;
+        unHoldTargetCount = null;
+        unHoldTargetName = null;
+
+        renderUomoNeroBoard(s, prevState);
+
+        if (unDrawAnimTimer) clearTimeout(unDrawAnimTimer);
+        unDrawAnimTimer = setTimeout(() => {
+          const handEl = el("unHandCards");
+          const stolenSlot = handEl?.children?.[unStolenTargetIndex];
+          const fromRect = stolenSlot?.getBoundingClientRect();
+
+          if (fromRect) {
+            const img = document.createElement("img");
+            img.src = cardImgSrc(drawEv.card);
+            img.className = "fx-card stolen-drag-up";
+            img.style.left = `${fromRect.left}px`;
+            img.style.top = `${fromRect.top}px`;
+            img.style.transition = "transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease";
+            document.body.appendChild(img);
+
+            requestAnimationFrame(() => {
+              img.style.transform = "translate(0px, -170px) scale(0.92)";
+              img.style.opacity = "0";
+            });
+            setTimeout(() => img.remove(), 580);
+          }
+
+          unDrawAnimActive = false;
+          unHoldHandSnapshot = null;
+          unStolenTargetIndex = null;
+          if (state && state.game === "uomo_nero") renderUomoNeroBoard(state, null);
+        }, 1000);
+        return;
+      }
 
       if (drawEv.drawerId === s.yourId && drawEv.card) {
         const prevTargetCount = prevState?.uomoNeroTargetCardCount ?? s.uomoNeroTargetCardCount;
@@ -1842,14 +1928,27 @@
 
         if (isHeadRound) {
           el("centerLabel").textContent = "Tavolo";
-          const others = s.players.filter((p) => p.lives > 0 && p.id !== s.yourId);
-          el("trickCards").innerHTML = others.map((o) => `<div><div class="muted">${o.name}</div>${o.headCard ? cardHtml(o.headCard) : cardHtml(null, "", true)}</div>`).join("");
+          const summaryRows = (s.scommessaSummary && s.scommessaSummary.mode === "head") ? s.scommessaSummary.rows : [];
+          const others = s.players.filter((p) => p.id !== s.yourId && (p.lives > 0 || summaryRows.some((r) => r.id === p.id)));
+          const allDecided = Boolean(s.headRevealed);
+          el("trickCards").innerHTML = others.map((o) => {
+            const row = summaryRows.find((r) => r.id === o.id);
+            const cardToShow = o.headCard || row?.card || null;
+            const choiceVal = row?.choice || o.headChoice;
+            const decisionText = choiceVal === "yes" ? "Prendo" : (choiceVal === "no" ? "Non prendo" : "");
+            let statusCls = "";
+            if (allDecided && row) statusCls = row.lost ? "head-lose" : "head-win";
+            return `<div class="head-card-wrap ${statusCls}">${cardToShow ? cardHtml(cardToShow) : cardHtml(null, "", true)}<div class="head-name">${o.name}</div>${allDecided && decisionText ? `<div class="head-decision">${decisionText}</div>` : ""}</div>`;
+          }).join("");
           el("headBar").style.display = "flex";
           el("handScommessaWrap").style.display = "none";
           const revealed = s.headRevealed && s.yourHeadCard;
-          el("myHeadCard").innerHTML = revealed ? cardHtml(s.yourHeadCard) : cardHtml(null, "", true);
-          el("headYesBtn").disabled = Boolean(me.headChoice);
-          el("headNoBtn").disabled = Boolean(me.headChoice);
+          const myRow = summaryRows.find((r) => r.id === s.yourId);
+          const myDecisionText = myRow ? (myRow.choice === "yes" ? "Prendo" : "Non prendo") : (me.headChoice === "yes" ? "Prendo" : (me.headChoice === "no" ? "Non prendo" : ""));
+          const myStatusCls = (revealed && myRow) ? (myRow.lost ? "head-lose" : "head-win") : "";
+          el("myHeadCard").innerHTML = `<div class="head-card-wrap ${myStatusCls}">${revealed ? cardHtml(s.yourHeadCard) : cardHtml(null, "", true)}<div class="head-name">${me.name}</div>${revealed && myDecisionText ? `<div class="head-decision">${myDecisionText}</div>` : ""}</div>`;
+          el("headYesBtn").disabled = Boolean(me.headChoice) || Boolean(s.headRevealed);
+          el("headNoBtn").disabled = Boolean(me.headChoice) || Boolean(s.headRevealed);
         } else {
           el("centerLabel").textContent = "Tavolo";
           el("trickCards").innerHTML = plays.map((tp, idx) => {
