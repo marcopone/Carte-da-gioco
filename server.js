@@ -8,6 +8,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 const PORT = process.env.PORT || 3000;
+const MAX_PLAYERS = 8;
 app.use(express.static(path.join(__dirname, "public")));
 
 const SUITS = ["Denari", "Coppe", "Spade", "Bastoni"];
@@ -24,6 +25,15 @@ const RANKS = [
   { label: "R", value: 10, fileCode: "10" }
 ];
 
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 function createDeck() {
   const deck = [];
   for (const suit of SUITS) {
@@ -32,15 +42,6 @@ function createDeck() {
     }
   }
   return shuffle(deck);
-}
-
-function shuffle(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
 }
 
 function handScore(hand) {
@@ -100,9 +101,7 @@ function reshuffleFromDiscard(room, keepTopAsDiscard = true) {
 function ensureDeckHasCard(room) {
   if (room.deck.length > 0) return true;
   const ok = reshuffleFromDiscard(room, true);
-  if (ok) {
-    room.lastEvent = "Mazzo esaurito: scarti rimescolati e rimessi coperti.";
-  }
+  if (ok) room.lastEvent = "Mazzo esaurito: scarti rimescolati.";
   return room.deck.length > 0;
 }
 
@@ -110,8 +109,30 @@ function activePlayers(room) {
   return room.players.filter((p) => p.lives > 0);
 }
 
+function syncBotsToCapacity(room, desiredBots) {
+  const humans = room.players.filter((p) => !p.isBot);
+  const maxAllowedBots = Math.max(0, MAX_PLAYERS - humans.length);
+  const clamped = Math.max(0, Math.min(maxAllowedBots, Number(desiredBots) || 0));
+  room.botCountSetting = clamped;
+
+  const bots = [];
+  for (let i = 0; i < clamped; i++) {
+    bots.push({
+      id: `bot_${i + 1}`,
+      name: `Bot ${i + 1}`,
+      isBot: true,
+      lives: room.livesSetting,
+      hand: []
+    });
+  }
+  room.players = [...humans, ...bots];
+}
+
 function publicRoomState(room) {
   const showAllHands = room.phase === "round_over" || room.phase === "finished";
+  const alive = activePlayers(room);
+  const winnerId = room.phase === "finished" && alive.length === 1 ? alive[0].id : null;
+
   return {
     code: room.code,
     hostId: room.hostId,
@@ -120,6 +141,7 @@ function publicRoomState(room) {
     turnCountInHand: room.turnCountInHand,
     livesSetting: room.livesSetting,
     botCountSetting: room.botCountSetting,
+    timerEnabled: room.timerEnabled,
     turnTimerSetting: room.turnTimerSetting,
     turnRemaining: room.turnRemaining,
     turnIndex: room.turnIndex,
@@ -129,6 +151,8 @@ function publicRoomState(room) {
     discardTop: room.discard[room.discard.length - 1] || null,
     lastEvent: room.lastEvent,
     lastSoundCue: room.lastSoundCue,
+    thirtyOneEvent: room.thirtyOneEvent,
+    winnerId,
     lastLoserIds: room.lastLoserIds || [],
     revealedHands: showAllHands
       ? room.players
@@ -173,7 +197,7 @@ function startTurnTimer(room) {
     clearInterval(room.timerInterval);
     room.timerInterval = null;
   }
-  if (room.phase !== "playing" || !room.turnTimerSetting || room.turnTimerSetting <= 0) {
+  if (room.phase !== "playing" || !room.timerEnabled || room.turnTimerSetting <= 0) {
     room.turnRemaining = 0;
     io.to(room.code).emit("timer:tick", { active: false, seconds: 0 });
     return;
@@ -229,7 +253,8 @@ function startHand(room) {
   const alive = activePlayers(room);
   if (alive.length <= 1) {
     room.phase = "finished";
-    room.lastEvent = alive[0] ? `Vince ${alive[0].name}!` : "Partita terminata.";
+    room.thirtyOneEvent = null;
+    room.lastEvent = alive[0] ? `Vince ${alive[0].name}.` : "Partita terminata.";
     broadcastRoom(room);
     return;
   }
@@ -237,6 +262,7 @@ function startHand(room) {
   room.handNumber = (room.handNumber || 0) + 1;
   room.turnCountInHand = 1;
   room.lastLoserIds = [];
+  room.thirtyOneEvent = null;
   room.lastSoundCue = "deal";
   room.deck = createDeck();
   room.discard = [];
@@ -250,14 +276,12 @@ function startHand(room) {
   }
 
   if (room.deck.length === 0) reshuffleFromDiscard(room, false);
-  if (room.deck.length > 0) {
-    room.discard.push(room.deck.pop());
-  }
+  if (room.deck.length > 0) room.discard.push(room.deck.pop());
 
   const firstAliveIdx = room.players.findIndex((p) => p.lives > 0);
   room.turnIndex = firstAliveIdx;
   const firstPlayer = room.players[firstAliveIdx];
-  room.lastEvent = `Mano ${room.handNumber} — Primo turno: ${firstPlayer ? firstPlayer.name : ""}.`;
+  room.lastEvent = `Mano ${room.handNumber} · Primo turno: ${firstPlayer ? firstPlayer.name : ""}.`;
 
   const thirtyOnes = alive.filter((p) => handScore(p.hand) === 31);
   if (thirtyOnes.length > 0) {
@@ -272,6 +296,7 @@ function startHand(room) {
 function resolveThirtyOne(room, winners) {
   clearRoomTimers(room);
   const names = winners.map((w) => w.name).join(", ");
+  const verb = winners.length === 1 ? "ha fatto 31" : "hanno fatto 31";
   const losers = [];
   for (const p of room.players) {
     if (p.lives > 0 && !winners.some((w) => w.id === p.id)) {
@@ -281,13 +306,18 @@ function resolveThirtyOne(room, winners) {
   }
   room.lastLoserIds = losers;
   room.lastSoundCue = "thirtyone";
+  room.thirtyOneEvent = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    winnerIds: winners.map((w) => w.id)
+  };
+
   const aliveAfter = activePlayers(room);
   if (aliveAfter.length <= 1) {
     room.phase = "finished";
-    room.lastEvent = `31! ${names} chiude e vince la partita!`;
+    room.lastEvent = `${names} ${verb} e vince la partita.`;
   } else {
     room.phase = "round_over";
-    room.lastEvent = `31! ${names} chiudono la mano; gli altri perdono 1 vita.`;
+    room.lastEvent = `${names} ${verb}. Gli altri perdono una vita.`;
   }
   broadcastRoom(room);
 }
@@ -300,15 +330,16 @@ function resolveKnock(room) {
   const losers = scores.filter((s) => s.score === minScore).map((s) => s.p);
   for (const l of losers) l.lives -= 1;
   room.lastLoserIds = losers.map((l) => l.id);
+  room.thirtyOneEvent = null;
   room.lastSoundCue = "round_end";
 
   const aliveAfter = activePlayers(room);
   if (aliveAfter.length <= 1) {
     room.phase = "finished";
-    room.lastEvent = `Fine mano (min ${minScore}): vince ${aliveAfter[0] ? aliveAfter[0].name : "nessuno"}!`;
+    room.lastEvent = `Fine mano · Vince ${aliveAfter[0] ? aliveAfter[0].name : "nessuno"}.`;
   } else {
     room.phase = "round_over";
-    room.lastEvent = `Fine mano (punteggio minimo ${minScore}): perde 1 vita ${losers.map((l) => l.name).join(", ")}.`;
+    room.lastEvent = `Fine mano · Punteggio minimo ${minScore}: perde una vita ${losers.map((l) => l.name).join(", ")}.`;
   }
   broadcastRoom(room);
 }
@@ -331,7 +362,6 @@ function advanceTurn(room) {
       return;
     }
   }
-
   room.turnIndex = nextAliveIndex(room, room.turnIndex);
   room.turnCountInHand += 1;
   broadcastRoom(room);
@@ -375,9 +405,8 @@ function scheduleBotTurnIfNeeded(room) {
     const knockThreshold = 24 + (Math.random() < 0.25 ? 2 : 0);
     if (!room.knockerId && room.turnCountInHand > activePlayers(room).length && score >= knockThreshold) {
       room.knockerId = current.id;
-      const aliveCount = activePlayers(room).length;
-      room.remainingTurnsAfterKnock = Math.max(0, aliveCount - 1);
-      room.lastEvent = `${current.name} ha bussato! Ultimo giro per tutti gli altri.`;
+      room.remainingTurnsAfterKnock = Math.max(0, activePlayers(room).length - 1);
+      room.lastEvent = `${current.name} ha bussato.`;
       room.lastSoundCue = "knock";
       advanceTurn(room);
       return;
@@ -397,7 +426,7 @@ function scheduleBotTurnIfNeeded(room) {
 
     if (shouldTakeDiscard) {
       drawn = room.discard.pop();
-      room.lastEvent = `${current.name} ha pescato dallo scarto.`;
+      room.lastEvent = `${current.name} ha pescato dagli scarti.`;
     } else {
       if (!ensureDeckHasCard(room)) {
         advanceTurn(room);
@@ -421,46 +450,34 @@ function scheduleBotTurnIfNeeded(room) {
   }, 950);
 }
 
-function syncBots(room, desiredBots) {
-  const clamped = Math.max(0, Math.min(5, Number(desiredBots) || 0));
-  room.botCountSetting = clamped;
-  const humans = room.players.filter((p) => !p.isBot);
-  const bots = [];
-  for (let i = 0; i < clamped; i++) {
-    bots.push({
-      id: `bot_${i + 1}`,
-      name: `Bot ${i + 1}`,
-      isBot: true,
-      lives: room.livesSetting,
-      hand: []
-    });
-  }
-  room.players = [...humans, ...bots];
-}
-
 io.on("connection", (socket) => {
-  socket.on("room:create", ({ name, lives = 3, botCount = 2, turnTimer = 0 }) => {
+  socket.on("room:create", ({ name, lives = 3, botCount = 2, timerEnabled = false, turnTimer = 30 }) => {
     const code = makeCode();
+    const livesClamped = Math.max(1, Math.min(10, Number(lives) || 3));
+    const timerSec = Math.max(5, Math.min(180, Number(turnTimer) || 30));
+
     const room = {
       code,
       hostId: socket.id,
       phase: "lobby",
       handNumber: 0,
       turnCountInHand: 0,
-      livesSetting: Math.max(1, Math.min(10, Number(lives) || 3)),
-      botCountSetting: Math.max(0, Math.min(5, Number(botCount) || 2)),
-      turnTimerSetting: Math.max(0, Math.min(180, Number(turnTimer) || 0)),
+      livesSetting: livesClamped,
+      botCountSetting: 0,
+      timerEnabled: Boolean(timerEnabled),
+      turnTimerSetting: timerSec,
       turnRemaining: 0,
       timerInterval: null,
       botTimeout: null,
       lastLoserIds: [],
+      thirtyOneEvent: null,
       lastSoundCue: null,
       players: [
         {
           id: socket.id,
           name: (name || "Giocatore 1").trim().slice(0, 16),
           isBot: false,
-          lives: Math.max(1, Math.min(10, Number(lives) || 3)),
+          lives: livesClamped,
           hand: []
         }
       ],
@@ -470,9 +487,9 @@ io.on("connection", (socket) => {
       knockerId: null,
       remainingTurnsAfterKnock: null,
       pendingDraw: null,
-      lastEvent: "Stanza creata."
+      lastEvent: "In attesa di avviare la partita."
     };
-    syncBots(room, room.botCountSetting);
+    syncBotsToCapacity(room, botCount);
     rooms.set(code, room);
     socket.join(code);
     socket.data.roomCode = code;
@@ -483,30 +500,43 @@ io.on("connection", (socket) => {
     const cleanCode = (code || "").trim().toUpperCase();
     const room = rooms.get(cleanCode);
     if (!room) return socket.emit("error:msg", "Codice stanza non valido.");
-    if (room.phase !== "lobby") return socket.emit("error:msg", "Partita gia avviata.");
-    const humanCount = room.players.filter((p) => !p.isBot).length;
-    if (humanCount >= 6) return socket.emit("error:msg", "Stanza piena.");
+    if (room.phase !== "lobby") return socket.emit("error:msg", "La partita è già iniziata.");
 
-    room.players.unshift({
-      id: socket.id,
-      name: (name || "Giocatore").trim().slice(0, 16),
-      isBot: false,
-      lives: room.livesSetting,
-      hand: []
-    });
+    const humans = room.players.filter((p) => !p.isBot);
+    if (humans.length >= MAX_PLAYERS) {
+      return socket.emit("error:msg", "La lobby è piena.");
+    }
+
+    const cleanName = (name || "Giocatore").trim().slice(0, 16);
+    const currentBots = room.players.filter((p) => p.isBot).length;
+    const targetBots = Math.min(currentBots, MAX_PLAYERS - humans.length - 1);
+
+    room.players = [
+      ...humans,
+      {
+        id: socket.id,
+        name: cleanName,
+        isBot: false,
+        lives: room.livesSetting,
+        hand: []
+      }
+    ];
+    syncBotsToCapacity(room, targetBots);
+
     socket.join(cleanCode);
     socket.data.roomCode = cleanCode;
-    room.lastEvent = `${name || "Giocatore"} si e unito.`;
+    room.lastEvent = `${cleanName} è entrato nella lobby.`;
     broadcastRoom(room);
   });
 
-  socket.on("room:settings", ({ lives, botCount, turnTimer }) => {
+  socket.on("room:settings", ({ lives, botCount, timerEnabled, turnTimer }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.id || room.phase !== "lobby") return;
     room.livesSetting = Math.max(1, Math.min(10, Number(lives) || 3));
-    room.turnTimerSetting = Math.max(0, Math.min(180, Number(turnTimer) || 0));
+    room.timerEnabled = Boolean(timerEnabled);
+    room.turnTimerSetting = Math.max(5, Math.min(180, Number(turnTimer) || 30));
+    syncBotsToCapacity(room, botCount);
     for (const p of room.players) p.lives = room.livesSetting;
-    syncBots(room, botCount);
     broadcastRoom(room);
   });
 
@@ -515,7 +545,6 @@ io.on("connection", (socket) => {
     if (!room || room.hostId !== socket.id) return;
     room.handNumber = 0;
     for (const p of room.players) p.lives = room.livesSetting;
-    // Sorteggio dell'ordine dei giocatori a inizio partita
     room.players = shuffle(room.players);
     startHand(room);
   });
@@ -529,6 +558,7 @@ io.on("connection", (socket) => {
     room.knockerId = null;
     room.remainingTurnsAfterKnock = null;
     room.lastLoserIds = [];
+    room.thirtyOneEvent = null;
     room.deck = [];
     room.discard = [];
     for (const p of room.players) {
@@ -553,7 +583,7 @@ io.on("connection", (socket) => {
     if (!current || current.id !== socket.id || room.knockerId) return;
     room.knockerId = current.id;
     room.remainingTurnsAfterKnock = Math.max(0, activePlayers(room).length - 1);
-    room.lastEvent = `${current.name} ha bussato! Ultimo giro per tutti gli altri.`;
+    room.lastEvent = `${current.name} ha bussato.`;
     room.lastSoundCue = "knock";
     advanceTurn(room);
   });
@@ -568,7 +598,7 @@ io.on("connection", (socket) => {
     if (source === "discard") {
       if (room.discard.length === 0) return;
       card = room.discard.pop();
-      room.lastEvent = `${current.name} ha pescato dallo scarto.`;
+      room.lastEvent = `${current.name} ha pescato dagli scarti.`;
     } else {
       if (!ensureDeckHasCard(room)) return;
       card = room.deck.pop();
