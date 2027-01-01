@@ -147,6 +147,22 @@
       background: rgba(242,196,90,0.14); color: var(--gold); border: 1px solid rgba(242,196,90,0.45);
     }
 
+    /* Uomo Nero: miniature carte coperte nell'elenco giocatori */
+    .un-mini-fan {
+      display: flex; align-items: center; flex-wrap: wrap; padding-left: 2px; min-height: 28px;
+    }
+    .un-mini-card {
+      width: 17px; height: 27px; object-fit: cover; border-radius: 3px;
+      border: 1px solid rgba(255,255,255,0.32); box-shadow: 0 2px 5px rgba(0,0,0,0.45);
+      margin-left: -7px; background: #f7f2e4;
+    }
+    .un-mini-card:first-child { margin-left: 0; }
+    .un-stolen-outline .card-img {
+      outline: 4px solid #ef4444;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 3px rgba(239,68,68,0.65), 0 0 24px rgba(239,68,68,0.92);
+    }
+
     .rules-tabs { display: flex; gap: 8px; margin-bottom: 4px; }
     .rules-body { max-height: 70vh; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 10px; }
     .rules-cat { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
@@ -224,79 +240,36 @@
     .solitaire-slot .sol-card.back { cursor:pointer; }
     .solitaire-slot .sol-card.reciprocal { animation: solReciprocalGlow 1.8s ease-in-out infinite; }
     .solitaire-slot.selected .sol-card {
-      position: relative;
-      z-index: 3;
-      outline: 4px solid rgba(250, 204, 21, 0.98);
-      outline-offset: 1px;
+      position: relative; z-index: 3;
+      outline: 4px solid rgba(250, 204, 21, 0.98); outline-offset: 1px;
       animation: solSelectedYellowPulse 1.8s ease-in-out infinite;
     }
     .solitaire-slot.misplaced .sol-card {
-      position: relative;
-      z-index: 2;
-      outline: 4px solid rgba(239, 68, 68, 0.95);
-      outline-offset: 1px;
+      position: relative; z-index: 2;
+      outline: 4px solid rgba(239, 68, 68, 0.95); outline-offset: 1px;
       animation: solWrongOutlinePulse 2.2s ease-in-out infinite;
     }
-    .solitaire-slot.row-complete {
-      box-shadow:0 0 9px rgba(242,196,90,.72), 0 0 18px rgba(242,196,90,.42);
-      animation:solRowPulse 1.8s ease-in-out infinite;
-    }
-    .solitaire-slot.row-complete.row-start {
-      border-radius:10px 0 0 10px;
-      box-shadow:-3px 0 12px rgba(242,196,90,.75), 0 -3px 12px rgba(242,196,90,.65), 0 3px 12px rgba(242,196,90,.65);
-    }
-    .solitaire-slot.row-complete.row-end {
-      border-radius:0 10px 10px 0;
-      box-shadow:3px 0 12px rgba(242,196,90,.75), 0 -3px 12px rgba(242,196,90,.65), 0 3px 12px rgba(242,196,90,.65);
-    }
-    .solitaire-board.perfect-win {
-      border-radius:13px; padding:5px;
-      box-shadow:0 0 18px 5px rgba(242,196,90,.95), 0 0 42px 12px rgba(242,196,90,.72), inset 0 0 18px rgba(255,224,130,.48);
-      animation:solPerfectPulse 1.55s ease-in-out infinite;
-    }
+    .solitaire-slot.row-complete { box-shadow:0 0 9px rgba(242,196,90,.72), 0 0 18px rgba(242,196,90,.42); animation:solRowPulse 1.8s ease-in-out infinite; }
+    .solitaire-slot.row-complete.row-start { border-radius:10px 0 0 10px; box-shadow:-3px 0 12px rgba(242,196,90,.75), 0 -3px 12px rgba(242,196,90,.65), 0 3px 12px rgba(242,196,90,.65); }
+    .solitaire-slot.row-complete.row-end { border-radius:0 10px 10px 0; box-shadow:3px 0 12px rgba(242,196,90,.75), 0 -3px 12px rgba(242,196,90,.65), 0 3px 12px rgba(242,196,90,.65); }
+    .solitaire-board.perfect-win { border-radius:13px; padding:5px; box-shadow:0 0 18px 5px rgba(242,196,90,.95), 0 0 42px 12px rgba(242,196,90,.72), inset 0 0 18px rgba(255,224,130,.48); animation:solPerfectPulse 1.55s ease-in-out infinite; }
     .solitaire-board.perfect-win .solitaire-slot { box-shadow:0 0 10px rgba(242,196,90,.8); }
-    @keyframes solWrongOutlinePulse {
-      0%, 100% {
-        outline-color: rgba(239, 68, 68, 0.55);
-        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25), 0 5px 12px rgba(0, 0, 0, 0.38);
-      }
-      50% {
-        outline-color: rgba(255, 90, 90, 1);
-        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.55), 0 0 16px rgba(239, 68, 68, 0.7);
-      }
-    }
-    @keyframes solSelectedYellowPulse {
-      0%, 100% {
-        outline-color: rgba(250, 204, 21, 0.55);
-        box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25), 0 0 10px rgba(250, 204, 21, 0.35);
-      }
-      50% {
-        outline-color: rgba(254, 240, 138, 1);
-        box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.6), 0 0 20px rgba(250, 204, 21, 0.85);
-      }
-    }
+    @keyframes solWrongOutlinePulse { 0%, 100% { outline-color: rgba(239, 68, 68, 0.55); box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25), 0 5px 12px rgba(0, 0, 0, 0.38); } 50% { outline-color: rgba(255, 90, 90, 1); box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.55), 0 0 16px rgba(239, 68, 68, 0.7); } }
+    @keyframes solSelectedYellowPulse { 0%, 100% { outline-color: rgba(250, 204, 21, 0.55); box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25), 0 0 10px rgba(250, 204, 21, 0.35); } 50% { outline-color: rgba(254, 240, 138, 1); box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.6), 0 0 20px rgba(250, 204, 21, 0.85); } }
     @keyframes solRowPulse { 0%,100% { filter:drop-shadow(0 0 2px rgba(242,196,90,.42)); } 50% { filter:drop-shadow(0 0 8px rgba(242,196,90,.95)); } }
     @keyframes solPerfectPulse { 0%,100% { box-shadow:0 0 18px 5px rgba(242,196,90,.75), 0 0 34px 8px rgba(242,196,90,.5); } 50% { box-shadow:0 0 26px 8px rgba(255,220,105,1), 0 0 58px 16px rgba(242,196,90,.9); } }
     .solitaire-stock { display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
-    .solitaire-stock-card { width:52px; height:82px; object-fit:cover; border-radius:8px; box-shadow:0 5px 12px rgba(0,0,0,.35); }
+    .solitaire-stock-card { width:52px; height:82px; border:0; padding:0; border-radius:8px; background:transparent; cursor:pointer; transition:transform .16s ease,filter .16s ease; }
+    .solitaire-stock-card:hover:not(:disabled) { transform:translateY(-4px); filter:drop-shadow(0 0 8px rgba(242,196,90,.5)); }
+    .solitaire-stock-card:disabled { opacity:.3; cursor:default; }
     .solitaire-current { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
     .solitaire-current img { width:66px; height:106px; object-fit:cover; border-radius:9px; box-shadow:0 8px 18px rgba(0,0,0,.4); }
     .solitaire-score { font-size:clamp(28px,7vw,46px); font-weight:950; color:var(--gold); text-align:center; }
     .solitaire-help { line-height:1.45; }
-    @keyframes solReciprocalGlow {
-      0%,100% { filter: drop-shadow(0 0 2px rgba(250,204,21,.25)); }
-      50% { filter: drop-shadow(0 0 11px rgba(250,204,21,.98)) drop-shadow(0 0 19px rgba(250,204,21,.58)); }
-    }
-    @media (max-width:520px) {
-      .solitaire-board { min-width:360px; gap:5px; }
-      .solitaire-board-wrap { margin-left:-5px; margin-right:-5px; }
-    }
-
+    @keyframes solReciprocalGlow { 0%,100% { filter: drop-shadow(0 0 2px rgba(250,204,21,.25)); } 50% { filter: drop-shadow(0 0 11px rgba(250,204,21,.98)) drop-shadow(0 0 19px rgba(250,204,21,.58)); } }
+    @media (max-width:520px) { .solitaire-board { min-width:360px; gap:5px; } .solitaire-board-wrap { margin-left:-5px; margin-right:-5px; } }
     .solitaire-slot.invalid { animation: solInvalid 0.72s ease-out; }
     .solitaire-slot.invalid::after { content:""; position:absolute; inset:-3px; border-radius:10px; pointer-events:none; box-shadow:0 0 0 3px rgba(239,68,68,.88), 0 0 18px rgba(239,68,68,.78); animation:solInvalidFade .72s ease-out forwards; }
-    .solitaire-stock-card { width:52px; height:82px; border:0; padding:0; border-radius:8px; background:transparent; cursor:pointer; transition:transform .16s ease,filter .16s ease; }
-    .solitaire-stock-card:hover:not(:disabled) { transform:translateY(-4px); filter:drop-shadow(0 0 8px rgba(242,196,90,.5)); }
-    .solitaire-stock-card:disabled { opacity:.3; cursor:default; }
     @keyframes solInvalid { 0%,100% { transform:translateX(0); } 18% { transform:translateX(-2px); } 38% { transform:translateX(2px); } 58% { transform:translateX(-1px); } }
     @keyframes solInvalidFade { 0% { opacity:1; } 100% { opacity:0; } }
 
@@ -325,6 +298,11 @@
       position: fixed; z-index: 940; pointer-events: none;
       width: 88px; height: 140px; object-fit: cover; border-radius: 12px;
       box-shadow: 0 14px 32px rgba(0,0,0,0.6);
+    }
+    .fx-card.stolen-red {
+      outline: 4px solid #ef4444;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 3px rgba(239,68,68,0.7), 0 0 28px rgba(239,68,68,0.95);
     }
 
     @keyframes lifeLossFlash {
@@ -842,6 +820,13 @@
     let lastUnExitEventId = "";
     let lastUnLostLifeEventId = "";
     let lastUnDrawSeq = 0;
+    let unDrawAnimActive = false;
+    let unDrawAnimTimer = null;
+    let unHoldHandSnapshot = null;
+    let unHoldTargetCount = null;
+    let unHoldTargetName = null;
+    let unStolenTargetIndex = null;
+    let unDrawerPreviewCard = null;
     let pendingEndOverlay = null;
     let finalOverlayDismissedKey = "";
     let audioCtx = null;
@@ -1170,6 +1155,9 @@
     function showGamePicker() {
       clearTimeout(solitaireChainTimer);
       clearEndVisuals(); state = null; currentScreen = "picker"; lastCall31Key = ""; call31DismissedKey = ""; lastAction31Seq = 0;
+      unDrawAnimActive = false;
+      if (unDrawAnimTimer) { clearTimeout(unDrawAnimTimer); unDrawAnimTimer = null; }
+      unHoldHandSnapshot = null; unHoldTargetCount = null; unHoldTargetName = null; unStolenTargetIndex = null; unDrawerPreviewCard = null;
       el("mainShell").classList.remove("my-turn-glow");
       el("appTitle").textContent = "Giochi di carte";
       el("gamePicker").style.display = "grid";
@@ -1404,11 +1392,6 @@
 
     function drawUomoNero(index, elem) {
       playSound("draw31", () => playTone(520, 0.08, "sine", 0));
-      const rect = elem?.getBoundingClientRect();
-      const target = el("unHandCards")?.getBoundingClientRect();
-      if (rect && target) {
-        spawnFlyingCard("/carte/bg.jpg", rect, { left: target.left + 20, top: target.top }, 320, "anim-draw-down");
-      }
       socket.emit("uomonero:draw", { index });
     }
 
@@ -1445,6 +1428,124 @@
       return Math.max(...Object.values(t));
     }
 
+    function renderUomoNeroMiniCards(count) {
+      const safeCount = Math.max(0, Number(count) || 0);
+      if (safeCount === 0) return "";
+      const shown = Math.min(safeCount, 14);
+      const imgs = Array.from({ length: shown }, () => `<img src="/carte/bg.jpg" class="un-mini-card" alt="Carta coperta" />`).join("");
+      const extra = safeCount > shown ? `<span class="mini-badge">+${safeCount - shown}</span>` : "";
+      return `<div class="un-mini-fan">${imgs}${extra}</div>`;
+    }
+
+    function renderUomoNeroBoard(s, prevHandForAnim) {
+      const me = s.players.find((p) => p.id === s.yourId);
+      const cur = s.players[s.turnIndex];
+      const canDraw = !unDrawAnimActive && s.phase === "playing" && cur && cur.id === s.yourId && s.uomoNeroSubPhase === "draw" && s.uomoNeroTargetCardCount > 0;
+      const targetCount = unDrawAnimActive && unHoldTargetCount != null ? unHoldTargetCount : (s.uomoNeroTargetCardCount || 0);
+      const targetName = unDrawAnimActive && unHoldTargetName ? unHoldTargetName : s.uomoNeroTargetName;
+
+      el("unTargetLabel").textContent = targetName
+        ? `Carte di ${targetName} (${targetCount})`
+        : "Nessun bersaglio";
+      el("unTargetCards").innerHTML = Array.from({ length: targetCount }, (_, i) => {
+        const isStolen = unDrawAnimActive && unStolenTargetIndex === i;
+        return cardHtml(null, canDraw ? `onclick="drawUomoNero(${i}, this)"` : "", true, isStolen ? "un-stolen-outline" : "");
+      }).join("");
+
+      const handToRender = unDrawAnimActive && unHoldHandSnapshot ? unHoldHandSnapshot : (s.yourHand || []);
+      const discardableSet = new Set(s.uomoNeroDiscardableIndices || []);
+      const canDiscard = !unDrawAnimActive && s.phase === "playing" && me && !me.isOut;
+      const previewCard = unDrawAnimActive ? unDrawerPreviewCard : null;
+
+      let html = handToRender.map((c, i) => {
+        const isDisc = !unDrawAnimActive && discardableSet.has(i);
+        const clickAttr = (canDiscard && isDisc) ? `onclick="discardUomoNero(${i}, this)"` : "";
+        return cardHtml(c, clickAttr, false, isDisc ? "discardable-card" : "");
+      }).join("");
+
+      if (previewCard) {
+        html += `<div id="unDrawnPreviewSlot" class="discardable-card"><img src="${cardImgSrc(previewCard)}" class="card-img" alt="${previewCard.label} ${previewCard.suit}" /></div>`;
+      }
+      el("unHandCards").innerHTML = html;
+      el("unShuffleBtn").disabled = unDrawAnimActive || !me || me.isOut || (s.yourHand || []).length <= 1;
+    }
+
+    function triggerUomoNeroDrawAnimations(s, prevState) {
+      const drawEv = s.uomoNeroLastDraw;
+      if (!drawEv || drawEv.seq === lastUnDrawSeq) return;
+      lastUnDrawSeq = drawEv.seq;
+
+      playSound("draw31", () => playTone(520, 0.08, "sine", 0));
+
+      if (drawEv.drawerId === s.yourId && drawEv.card) {
+        unDrawAnimActive = true;
+        unDrawerPreviewCard = drawEv.card;
+        unHoldHandSnapshot = (prevState?.yourHand || []).slice();
+        unHoldTargetCount = prevState?.uomoNeroTargetCardCount ?? s.uomoNeroTargetCardCount;
+        unHoldTargetName = prevState?.uomoNeroTargetName ?? s.uomoNeroTargetName;
+        unStolenTargetIndex = null;
+        renderUomoNeroBoard(s, prevState);
+
+        if (unDrawAnimTimer) clearTimeout(unDrawAnimTimer);
+        unDrawAnimTimer = setTimeout(() => {
+          const slotRect = el("unDrawnPreviewSlot")?.getBoundingClientRect();
+          const handRect = el("unHandCards")?.getBoundingClientRect();
+          if (slotRect && handRect) {
+            spawnFlyingCard(cardImgSrc(drawEv.card), slotRect, { left: handRect.right - 104, top: handRect.top }, 320, "anim-draw-down");
+          }
+          setTimeout(() => {
+            unDrawAnimActive = false;
+            unDrawerPreviewCard = null;
+            unHoldHandSnapshot = null;
+            unHoldTargetCount = null;
+            unHoldTargetName = null;
+            unStolenTargetIndex = null;
+            if (state && state.game === "uomo_nero") {
+              renderUomoNeroBoard(state, null);
+            }
+          }, 320);
+        }, 1000);
+        return;
+      }
+
+      if (drawEv.targetId === s.yourId && drawEv.card) {
+        const prevHand = (prevState?.yourHand || []).slice();
+        const pickedIdx = Math.max(0, Math.min(Math.max(0, prevHand.length - 1), Number(drawEv.targetIndex) || 0));
+        const pickedCard = prevHand[pickedIdx] || drawEv.card;
+        unDrawAnimActive = true;
+        unHoldHandSnapshot = prevHand;
+        unDrawerPreviewCard = null;
+        unHoldTargetCount = s.uomoNeroTargetCardCount;
+        unHoldTargetName = s.uomoNeroTargetName;
+        unStolenTargetIndex = null;
+        renderUomoNeroBoard(s, prevState);
+
+        const cardEls = el("unHandCards")?.children;
+        const targetEl = cardEls && cardEls[pickedIdx];
+        if (targetEl) targetEl.classList.add("un-stolen-outline");
+
+        if (unDrawAnimTimer) clearTimeout(unDrawAnimTimer);
+        unDrawAnimTimer = setTimeout(() => {
+          const elNow = el("unHandCards")?.children?.[pickedIdx];
+          const rect = elNow?.getBoundingClientRect();
+          if (rect) {
+            spawnFlyingCard(cardImgSrc(pickedCard), rect, { left: rect.left, top: rect.top - 115 }, 340, "stolen-red");
+          }
+          setTimeout(() => {
+            unDrawAnimActive = false;
+            unHoldHandSnapshot = null;
+            unDrawerPreviewCard = null;
+            unHoldTargetCount = null;
+            unHoldTargetName = null;
+            unStolenTargetIndex = null;
+            if (state && state.game === "uomo_nero") {
+              renderUomoNeroBoard(state, null);
+            }
+          }, 340);
+        }, 1000);
+      }
+    }
+
     socket.on("error:msg", (m) => alert(m));
     socket.on("room:resume_failed", ({ message }) => { console.warn(message || "Riconnessione non riuscita."); });
     socket.on("timer:tick", ({ active, seconds }) => {
@@ -1463,7 +1564,8 @@
     }
 
     socket.on("room:state", (s) => {
-      const previousMyLives = state?.players?.find((p) => p.id === state?.yourId)?.lives;
+      const prevState = state;
+      const previousMyLives = prevState?.players?.find((p) => p.id === prevState?.yourId)?.lives;
       state = s;
       const currentMeForElimination = s.players?.find((p) => p.id === s.yourId);
       const lostLastLife = Number(previousMyLives) > 0 && currentMeForElimination && currentMeForElimination.lives <= 0;
@@ -1613,7 +1715,7 @@
         const knocked = s.game === "31" && s.knockerId === p.id;
         const badges = [];
         if (s.game !== "uomo_nero" || s.uomoNeroLivesMode) badges.push(`<span class="mini-badge">♥ ${p.lives}</span>`);
-        if (s.game === "uomo_nero") badges.push(`<span class="mini-badge">${p.isOut ? "Salvo" : `${p.cardCount || 0} carte`}</span>`);
+        if (s.game === "uomo_nero" && !p.isOut && p.lives > 0) badges.push(`<span class="mini-badge">${p.cardCount || 0} carte</span>`);
         if (knocked) badges.push(`<span class="mini-badge knock">${FIST_ICON} Ha bussato</span>`);
         if (s.game === "scommessa") {
           badges.push(`<span class="mini-badge">Prese ${p.tricks || 0}</span>`);
@@ -1622,7 +1724,10 @@
         const eliminated = s.game === "uomo_nero" && !s.uomoNeroLivesMode ? false : p.lives <= 0;
         if (eliminated) badges.push(`<span class="mini-badge eliminated-badge">ELIMINATO</span>`);
         if (s.game === "uomo_nero" && p.isOut && p.lives > 0) badges.push(`<span class="mini-badge safe-badge">SALVO</span>`);
-        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""} ${eliminated ? "eliminated" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div></div>`;
+        const miniCardsHtml = (s.game === "uomo_nero" && !p.isOut && !eliminated)
+          ? renderUomoNeroMiniCards(p.cardCount)
+          : "";
+        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""} ${eliminated ? "eliminated" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div>${miniCardsHtml}</div>`;
       }).join("");
 
       if (s.game === "uomo_nero") {
@@ -1664,33 +1769,8 @@
           }
         }
 
-        const drawEv = s.uomoNeroLastDraw;
-        if (drawEv && drawEv.seq !== lastUnDrawSeq) {
-          lastUnDrawSeq = drawEv.seq;
-          playSound("draw31", () => playTone(520, 0.08, "sine", 0));
-          if (drawEv.drawerId === s.yourId && drawEv.card) {
-            const tRect = el("unTargetCards")?.getBoundingClientRect();
-            const hRect = el("unHandCards")?.getBoundingClientRect();
-            spawnFlyingCard(cardImgSrc(drawEv.card), tRect, hRect, 360, "anim-draw-down");
-          }
-        }
-
-        const canDraw = s.phase === "playing" && cur && cur.id === s.yourId && s.uomoNeroSubPhase === "draw" && s.uomoNeroTargetCardCount > 0;
-        el("unTargetLabel").textContent = s.uomoNeroTargetName
-          ? `Carte di ${s.uomoNeroTargetName} (${s.uomoNeroTargetCardCount})`
-          : "Nessun bersaglio";
-        el("unTargetCards").innerHTML = Array.from({ length: s.uomoNeroTargetCardCount || 0 }, (_, i) =>
-          cardHtml(null, canDraw ? `onclick="drawUomoNero(${i}, this)"` : "", true)
-        ).join("");
-
-        const discardableSet = new Set(s.uomoNeroDiscardableIndices || []);
-        const canDiscard = s.phase === "playing" && me && !me.isOut && s.uomoNeroSubPhase === "discard";
-        el("unHandCards").innerHTML = (s.yourHand || []).map((c, i) => {
-          const isDisc = discardableSet.has(i);
-          const clickAttr = (canDiscard && isDisc) ? `onclick="discardUomoNero(${i}, this)"` : "";
-          return cardHtml(c, clickAttr, false, isDisc ? "discardable-card" : "");
-        }).join("");
-        el("unShuffleBtn").disabled = !me || me.isOut || (s.yourHand || []).length <= 1;
+        renderUomoNeroBoard(s, prevState);
+        triggerUomoNeroDrawAnimations(s, prevState);
 
         const rankings = s.uomoNeroRankings || [];
         el("summaryBox").innerHTML = rankings.length ? `<div class="panel stack"><strong>Ordine di uscita</strong>${rankings.map((id, i) => {
@@ -1847,16 +1927,9 @@
       return cards;
     }
     function solSlotId(row, col) { return row * 10 + col; }
-    function solExpectedRow(suit) {
-      return solitaire.rowSuits.indexOf(suit);
-    }
-    function solTarget(card) {
-      const row = solExpectedRow(card.suit);
-      return row < 0 ? null : { row, col: card.num - 1 };
-    }
-    function solIsCorrect(card, row, col) {
-      return Boolean(card && solitaire.rowSuits[row] === card.suit && card.num === col + 1);
-    }
+    function solExpectedRow(suit) { return solitaire.rowSuits.indexOf(suit); }
+    function solTarget(card) { const row = solExpectedRow(card.suit); return row < 0 ? null : { row, col: card.num - 1 }; }
+    function solIsCorrect(card, row, col) { return Boolean(card && solitaire.rowSuits[row] === card.suit && card.num === col + 1); }
     function solScore() {
       let score = 0;
       const completedRows = new Set();
@@ -1930,12 +2003,8 @@
     }
     function solAdvanceToInitial(message) {
       solitaire.current = null;
-      if (solitaire.reserveUsed.every(Boolean)) {
-        solBeginReveal();
-      } else {
-        solitaire.phase = "choose";
-        el("solitaireStatus").textContent = message;
-      }
+      if (solitaire.reserveUsed.every(Boolean)) solBeginReveal();
+      else { solitaire.phase = "choose"; el("solitaireStatus").textContent = message; }
     }
     function solBeginReveal() {
       if (!solitaire || solitaire.phase === "finished") return;
@@ -2057,8 +2126,7 @@
       const score = solScore();
       const allCardsCorrect = solitaire.slots.length === 40 && solitaire.slots.every((card, id) =>
         card && solIsCorrect(card, Math.floor(id / 10), id % 10));
-      const perfectWin = score === 60 && allCardsCorrect &&
-        solitaire.rowSuits.every(suit => Boolean(suit));
+      const perfectWin = score === 60 && allCardsCorrect && solitaire.rowSuits.every(suit => Boolean(suit));
       solitaire.perfectWin = perfectWin;
       solitaire.phase = "finished";
       el("solitaireFinalPanel").style.display = "none";
@@ -2087,7 +2155,6 @@
     el("solitaireAgainBtn").onclick = startSolitaire;
     el("solitaireHomeBtn").onclick = () => showGamePicker();
     el("solitaireFinishBtn").onclick = solFinish;
-
   </script>
 </body>
 </html>
