@@ -113,6 +113,11 @@
     .p-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
     .p-card.active { border-color: var(--gold); background: rgba(242,196,90,0.14); box-shadow: 0 0 18px rgba(242,196,90,0.25); }
     .p-card.knocker { border-color: #f59e0b; box-shadow: inset 0 0 0 1px rgba(245,158,11,0.35); }
+    .p-card.eliminated {
+      border-color: rgba(239,68,68,0.95); background: linear-gradient(135deg, rgba(127,29,29,0.62), rgba(69,10,10,0.48));
+      box-shadow: inset 0 0 0 1px rgba(239,68,68,0.22);
+    }
+    .mini-badge.eliminated-badge { background: rgba(185,28,28,0.38); color: #fecaca; border: 1px solid rgba(248,113,113,0.55); font-weight: 900; }
     .mini-badges { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
     .mini-badge { background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
     .mini-badge.host { background: rgba(242,196,90,0.2); color: #fde68a; font-weight: 700; }
@@ -235,12 +240,24 @@
     .toast-31-box { padding: 24px 42px; border-radius: 22px; font-size: 36px; font-weight: 900; }
     .toast-31.gold .toast-31-box { background: var(--gold); color: #1b1200; box-shadow: 0 0 60px rgba(242,196,90,0.9); }
     .toast-31.red .toast-31-box { background: var(--danger); color: #fff; box-shadow: 0 0 60px rgba(224,82,82,0.85); }
+    #eliminatedOverlay {
+      position: fixed; inset: 0; z-index: 925; display: none; align-items: center; justify-content: center;
+      pointer-events: none; background: rgba(100, 0, 0, 0.18);
+    }
+    #eliminatedOverlay.show { display: flex; animation: eliminatedPop 1s ease-in-out forwards; }
+    #eliminatedOverlay span {
+      display: block; padding: 22px 42px; border-radius: 22px; color: #fff; background: linear-gradient(135deg,#ef4444,#991b1b);
+      border: 2px solid rgba(255,255,255,0.75); box-shadow: 0 0 65px rgba(239,68,68,0.8);
+      font-size: clamp(30px, 8vw, 52px); font-weight: 1000; letter-spacing: 0.06em;
+    }
+    @keyframes eliminatedPop { 0% { opacity: 0; transform: scale(0.82); } 12% { opacity: 1; transform: scale(1); } 78% { opacity: 1; } 100% { opacity: 0; } }
   </style>
 </head>
 <body>
   <div id="lifeFlash" class="life-flash"></div>
   <canvas id="fireworksCanvas"></canvas>
   <div id="toast31" class="toast-31"><div class="toast-31-box">31 servito</div></div>
+  <div id="eliminatedOverlay"><span>ELIMINATO</span></div>
 
   <div id="call31Overlay" class="overlay">
     <button id="closeCall31Btn" class="ghost close-overlay-x" title="Chiudi" aria-label="Chiudi">✕</button>
@@ -520,7 +537,7 @@
         </div>
       </div>
 
-      <button id="nextRoundBtn" style="display:none">Avvia nuova mano</button>
+      <button id="nextRoundBtn" style="display:none">Avvia nuova mano · 0/0 pronti · 20s</button>
       <div id="summaryBox" class="stack"></div>
     </div>
   </div>
@@ -608,6 +625,7 @@
     let selectedGame = "31";
     let currentScreen = "picker";
     let state = null;
+    let eliminatedToastTimer = null;
     let lastToastId = "";
     let lastThirtyOneSoundId = "";
     let lastThirtyOneLossHandledId = "";
@@ -1109,8 +1127,23 @@
       el("timerChip").textContent = `${seconds} sec`;
     });
 
+    function showEliminatedOverlay() {
+      const overlay = el("eliminatedOverlay");
+      if (!overlay) return;
+      overlay.classList.remove("show");
+      void overlay.offsetWidth;
+      overlay.classList.add("show");
+      if (eliminatedToastTimer) clearTimeout(eliminatedToastTimer);
+      eliminatedToastTimer = setTimeout(() => overlay.classList.remove("show"), 1000);
+    }
+
     socket.on("room:state", (s) => {
+      const previousMyLives = state?.players?.find((p) => p.id === state?.yourId)?.lives;
       state = s;
+      const currentMeForElimination = s.players?.find((p) => p.id === s.yourId);
+      const lostLastLife = Number(previousMyLives) > 0 && currentMeForElimination && currentMeForElimination.lives <= 0;
+      const anotherPlayerWon = s.phase === "finished" && s.winnerId && s.winnerId !== s.yourId;
+      if (lostLastLife && !anotherPlayerWon) showEliminatedOverlay();
       if (roomPlayerId) saveRoomSession(s.code, s.game, el("nameInput").value);
       const isHost = s.hostId === s.yourId;
       el("appTitle").textContent = s.game === "scommessa" ? "Scommessa" : "31";
@@ -1176,7 +1209,13 @@
       el("mainShell").classList.toggle("my-turn-glow", Boolean(isMyTurn));
       el("turnBanner").classList.toggle("my-turn", Boolean(isMyTurn));
       el("turnBanner").textContent = s.phase === "playing" && cur ? (cur.id === s.yourId ? "Tocca a te" : `Turno di ${cur.name}`) : (s.lastEvent || "");
-      el("nextRoundBtn").style.display = isHost && s.phase === "round_over" ? "flex" : "none";
+      const myPlayerForReady = s.players.find((p) => p.id === s.yourId);
+      const canReadyForNext = s.phase === "round_over" && myPlayerForReady && myPlayerForReady.lives > 0;
+      el("nextRoundBtn").style.display = canReadyForNext ? "flex" : "none";
+      el("nextRoundBtn").disabled = Boolean(s.yourReady);
+      el("nextRoundBtn").textContent = s.yourReady
+        ? `Pronto ✓ · ${s.roundReadyCount || 0}/${s.roundReadyRequired || 0} · ${s.roundReadyRemaining ?? 0}s`
+        : `Avvia nuova mano · ${s.roundReadyCount || 0}/${s.roundReadyRequired || 0} pronti · ${s.roundReadyRemaining ?? 20}s`;
 
       if (s.lastSoundCue === "knock") {
         playSound("knock", () => { playTone(150, 0.09, "square", 0); playTone(125, 0.12, "square", 0.14); });
@@ -1242,7 +1281,9 @@
           badges.push(`<span class="mini-badge">Prese ${p.tricks || 0}</span>`);
           badges.push(`<span class="mini-badge">Scommessa ${p.bid ?? "-"}</span>`);
         }
-        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div></div>`;
+        const eliminated = p.lives <= 0;
+        if (eliminated) badges.push(`<span class="mini-badge eliminated-badge">ELIMINATO</span>`);
+        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""} ${eliminated ? "eliminated" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div></div>`;
       }).join("");
 
       const isFinished = s.phase === "finished" && Boolean(s.winnerId);
