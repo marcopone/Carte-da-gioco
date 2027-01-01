@@ -152,9 +152,7 @@
       background: rgba(242,196,90,0.14); color: var(--gold); border: 1px solid rgba(242,196,90,0.45);
     }
 
-    .un-mini-fan {
-      display: flex; align-items: center; flex-wrap: wrap; padding-left: 2px; min-height: 28px;
-    }
+    .un-mini-fan { display: flex; align-items: center; flex-wrap: wrap; padding-left: 2px; min-height: 28px; }
     .un-mini-card {
       width: 17px; height: 27px; object-fit: cover; border-radius: 3px;
       border: 1px solid rgba(255,255,255,0.32); box-shadow: 0 2px 5px rgba(0,0,0,0.45);
@@ -162,13 +160,11 @@
     }
     .un-mini-card:first-child { margin-left: 0; }
     .un-stolen-outline .card-img {
-      outline: 4px solid #ef4444;
-      outline-offset: 2px;
+      outline: 4px solid #ef4444; outline-offset: 2px;
       box-shadow: 0 0 0 3px rgba(239,68,68,0.65), 0 0 24px rgba(239,68,68,0.92);
     }
     .un-revealed-target .card-img {
-      outline: 4px solid #f2c45a;
-      outline-offset: 2px;
+      outline: 4px solid #f2c45a; outline-offset: 2px;
       box-shadow: 0 0 0 3px rgba(242,196,90,0.7), 0 0 24px rgba(242,196,90,0.95);
       transform: translateY(-6px);
     }
@@ -206,35 +202,40 @@
     }
     .felt.win-felt {
       background: radial-gradient(circle at 50% 40%, rgba(242,196,90,0.38), rgba(46,33,5,0.92));
-      border-color: rgba(242,196,90,0.75);
-      box-shadow: 0 0 36px rgba(242,196,90,0.28);
+      border-color: rgba(242,196,90,0.75); box-shadow: 0 0 36px rgba(242,196,90,0.28);
     }
     .felt.safe-felt {
       background: radial-gradient(circle at 50% 40%, rgba(34,197,94,0.35), rgba(6,42,22,0.92));
-      border-color: rgba(74,222,128,0.8);
-      box-shadow: 0 0 36px rgba(34,197,94,0.32);
+      border-color: rgba(74,222,128,0.8); box-shadow: 0 0 36px rgba(34,197,94,0.32);
     }
     .pile-glow .card-img {
       box-shadow: 0 0 0 3px var(--gold), 0 0 28px rgba(242,196,90,0.95);
-      transform: translateY(-4px);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      transform: translateY(-4px); transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .cards { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    .card-slot { position: relative; display: inline-flex; }
     .card-img { width: 88px; height: 140px; object-fit: cover; border-radius: 12px; box-shadow: 0 10px 24px rgba(0,0,0,0.48); background: #f7f2e4; }
+
+    .jolly-arrow {
+      position: absolute; z-index: 4; width: 28px; height: 28px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 1000; line-height: 1; pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.55); border: 2px solid rgba(255,255,255,0.85);
+    }
+    .jolly-arrow.max {
+      top: -8px; right: -8px; background: #16a34a; color: #ffffff;
+    }
+    .jolly-arrow.min {
+      bottom: -8px; right: -8px; background: #dc2626; color: #ffffff;
+    }
+
     .discardable-card .card-img {
-      outline: 4px solid rgba(250, 204, 21, 0.98);
-      outline-offset: 2px;
+      outline: 4px solid rgba(250, 204, 21, 0.98); outline-offset: 2px;
       animation: unDiscardYellowPulse 1.6s ease-in-out infinite;
     }
     @keyframes unDiscardYellowPulse {
-      0%, 100% {
-        outline-color: rgba(250, 204, 21, 0.55);
-        box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25), 0 0 10px rgba(250, 204, 21, 0.35);
-      }
-      50% {
-        outline-color: rgba(254, 240, 138, 1);
-        box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.65), 0 0 22px rgba(250, 204, 21, 0.9);
-      }
+      0%, 100% { outline-color: rgba(250, 204, 21, 0.55); box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25), 0 0 10px rgba(250, 204, 21, 0.35); }
+      50% { outline-color: rgba(254, 240, 138, 1); box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.65), 0 0 22px rgba(250, 204, 21, 0.9); }
     }
     .clickable { cursor: pointer; }
     .clickable:hover .card-img { transform: translateY(-7px); transition: transform 0.14s ease; }
@@ -249,21 +250,12 @@
     .solitaire-slot button { position:relative; z-index:1; width:100%; height:100%; padding:0; border:0; border-radius:8px; background:transparent; }
     .solitaire-slot .sol-card.back { cursor:pointer; }
     .solitaire-slot .sol-card.reciprocal { animation: solReciprocalGlow 1.8s ease-in-out infinite; }
-    .solitaire-slot.selected .sol-card {
-      position: relative; z-index: 3;
-      outline: 4px solid rgba(250, 204, 21, 0.98); outline-offset: 1px;
-      animation: solSelectedYellowPulse 1.8s ease-in-out infinite;
-    }
-    .solitaire-slot.misplaced .sol-card {
-      position: relative; z-index: 2;
-      outline: 4px solid rgba(239, 68, 68, 0.95); outline-offset: 1px;
-      animation: solWrongOutlinePulse 2.2s ease-in-out infinite;
-    }
+    .solitaire-slot.selected .sol-card { position: relative; z-index: 3; outline: 4px solid rgba(250, 204, 21, 0.98); outline-offset: 1px; animation: solSelectedYellowPulse 1.8s ease-in-out infinite; }
+    .solitaire-slot.misplaced .sol-card { position: relative; z-index: 2; outline: 4px solid rgba(239, 68, 68, 0.95); outline-offset: 1px; animation: solWrongOutlinePulse 2.2s ease-in-out infinite; }
     .solitaire-slot.row-complete { box-shadow:0 0 9px rgba(242,196,90,.72), 0 0 18px rgba(242,196,90,.42); animation:solRowPulse 1.8s ease-in-out infinite; }
     .solitaire-slot.row-complete.row-start { border-radius:10px 0 0 10px; box-shadow:-3px 0 12px rgba(242,196,90,.75), 0 -3px 12px rgba(242,196,90,.65), 0 3px 12px rgba(242,196,90,.65); }
     .solitaire-slot.row-complete.row-end { border-radius:0 10px 10px 0; box-shadow:3px 0 12px rgba(242,196,90,.75), 0 -3px 12px rgba(242,196,90,.65), 0 3px 12px rgba(242,196,90,.65); }
     .solitaire-board.perfect-win { border-radius:13px; padding:5px; box-shadow:0 0 18px 5px rgba(242,196,90,.95), 0 0 42px 12px rgba(242,196,90,.72), inset 0 0 18px rgba(255,224,130,.48); animation:solPerfectPulse 1.55s ease-in-out infinite; }
-    .solitaire-board.perfect-win .solitaire-slot { box-shadow:0 0 10px rgba(242,196,90,.8); }
     @keyframes solWrongOutlinePulse { 0%, 100% { outline-color: rgba(239, 68, 68, 0.55); box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25), 0 5px 12px rgba(0, 0, 0, 0.38); } 50% { outline-color: rgba(255, 90, 90, 1); box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.55), 0 0 16px rgba(239, 68, 68, 0.7); } }
     @keyframes solSelectedYellowPulse { 0%, 100% { outline-color: rgba(250, 204, 21, 0.55); box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25), 0 0 10px rgba(250, 204, 21, 0.35); } 50% { outline-color: rgba(254, 240, 138, 1); box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.6), 0 0 20px rgba(250, 204, 21, 0.85); } }
     @keyframes solRowPulse { 0%,100% { filter:drop-shadow(0 0 2px rgba(242,196,90,.42)); } 50% { filter:drop-shadow(0 0 8px rgba(242,196,90,.95)); } }
@@ -283,26 +275,17 @@
     @keyframes solInvalid { 0%,100% { transform:translateX(0); } 18% { transform:translateX(-2px); } 38% { transform:translateX(2px); } 58% { transform:translateX(-1px); } }
     @keyframes solInvalidFade { 0% { opacity:1; } 100% { opacity:0; } }
 
-    @keyframes animDiscardUp {
+    @keyframes animDiscardUp { 0% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-88px) scale(0.92); } }
+    @keyframes animDrawDown { 0% { opacity: 0.4; transform: translateY(-70px) scale(0.95); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes animPlayToTable { 0% { opacity: 0.5; transform: translateY(56px) scale(0.94); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes animTrickCollectDown {
       0% { opacity: 1; transform: translateY(0) scale(1); }
-      100% { opacity: 0; transform: translateY(-88px) scale(0.92); }
-    }
-    @keyframes animDrawDown {
-      0% { opacity: 0.4; transform: translateY(-70px) scale(0.95); }
-      100% { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes animPlayToTable {
-      0% { opacity: 0.5; transform: translateY(56px) scale(0.94); }
-      100% { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes animTrickCollect {
-      0% { opacity: 1; transform: translate(0, 0) scale(1); }
-      100% { opacity: 0; transform: translate(var(--collect-x, 0px), 110px) scale(0.76); }
+      100% { opacity: 0; transform: translateY(155px) scale(0.82); }
     }
     .anim-discard-up { animation: animDiscardUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .anim-draw-down { animation: animDrawDown 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .anim-play-table { animation: animPlayToTable 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    .anim-trick-collect { animation: animTrickCollect 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-trick-collect-down { animation: animTrickCollectDown 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
     .fx-card {
       position: fixed; z-index: 940; pointer-events: none;
@@ -310,22 +293,16 @@
       box-shadow: 0 14px 32px rgba(0,0,0,0.6);
     }
     .fx-card.stolen-red {
-      outline: 4px solid #ef4444;
-      outline-offset: 2px;
+      outline: 4px solid #ef4444; outline-offset: 2px;
       box-shadow: 0 0 0 3px rgba(239,68,68,0.7), 0 0 28px rgba(239,68,68,0.95);
     }
 
     @keyframes lifeLossFlash {
-      0% { opacity: 0; }
-      18% { opacity: 0.62; }
-      42% { opacity: 0; }
-      66% { opacity: 0.58; }
-      100% { opacity: 0; }
+      0% { opacity: 0; } 18% { opacity: 0.62; } 42% { opacity: 0; } 66% { opacity: 0.58; } 100% { opacity: 0; }
     }
     .life-flash {
       position: fixed; inset: 0; z-index: 930; pointer-events: none;
-      background: radial-gradient(circle, rgba(224,82,82,0.75), rgba(160,18,18,0.92));
-      opacity: 0;
+      background: radial-gradient(circle, rgba(224,82,82,0.75), rgba(160,18,18,0.92)); opacity: 0;
     }
     .life-flash.play { animation: lifeLossFlash 0.78s ease-out forwards; }
 
@@ -336,10 +313,7 @@
     .overlay.show { display: flex; }
     .overlay.win-overlay { background: rgba(24, 17, 2, 0.84); }
     .overlay.lose-overlay { background: rgba(36, 6, 6, 0.88); }
-    .close-overlay-x {
-      position: absolute; top: 18px; right: 18px; width: 46px; height: 46px; border-radius: 999px;
-      font-size: 20px; padding: 0;
-    }
+    .close-overlay-x { position: absolute; top: 18px; right: 18px; width: 46px; height: 46px; border-radius: 999px; font-size: 20px; padding: 0; }
     .qr-wrap { cursor: zoom-in; padding: 5px; background: #fff; border-radius: 8px; line-height: 0; }
     .qr-wrap canvas, .qr-wrap img { display: block; width: 104px !important; height: 104px !important; image-rendering: pixelated; }
     .qr-large { background: #fff; padding: 14px; border-radius: 14px; line-height: 0; }
@@ -840,7 +814,7 @@
     let unRevealedTargetCard = null;
     let unDrawerPreviewCard = null;
     let pendingEndOverlay = null;
-    let finalOverlayDismissedKey = "";
+    let finalOverlayDismissed = false;
     let audioCtx = null;
 
     const sounds = {
@@ -979,7 +953,7 @@
     }
 
     function clearEndVisuals() {
-      finalOverlayDismissedKey = "";
+      finalOverlayDismissed = false;
       stopAllEndLoops();
       stopFireworks();
       pendingEndOverlay = null;
@@ -996,8 +970,7 @@
     }
 
     function showFinalEndOverlay(iWon, winnerName, rankLabel = "") {
-      const key = `${state?.game}-${state?.handNumber}-${winnerName}-${iWon}-${rankLabel}`;
-      if (finalOverlayDismissedKey === key) return;
+      if (finalOverlayDismissed) return;
       el("endOverlay").classList.add("show");
       el("endOverlay").classList.toggle("win-overlay", iWon);
       el("endOverlay").classList.toggle("lose-overlay", !iWon);
@@ -1006,6 +979,7 @@
         : `${winnerName || "Un giocatore"} ha vinto`;
       el("endBanner").className = `end-banner ${iWon ? "win" : "lose"}`;
       el("winNewBtn").style.display = "inline-flex";
+      el("winHomeBtn").style.display = "inline-flex";
       document.body.classList.toggle("win-theme", iWon);
       document.body.classList.toggle("lose-theme", !iWon);
       el("felt31").classList.toggle("win-felt", iWon);
@@ -1088,7 +1062,7 @@
       }
       const jollyTxt = scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
       return [
-        { title: "Obiettivo e prese", items: ["Dichiari quante prese farai nella mano; a fine mano perdi tante vite quanta è la distanza tra scommessa e prese.", "La somma delle scommesse non può pareggiare le carte distribuite."] },
+        { title: "Obiettivo e prese", items: ["Dichiari quante prese farai nella mano; a fine mano perdi tante vite quanta è la distanza tra scommessa e prese.", "La somma delle scommesse non può pareggiare le carte distribuite (vincolo solo sull'ultimo giocatore)."] },
         { title: "Carta in testa", items: ["Nella mano da 1 carta vedi le carte degli altri e scegli se Prendere o Non prendere la più alta."] },
         { title: inRoom ? "Configurazione di questa partita" : "Opzioni e varianti di Scommessa", items: [`Vite (${lives}).`, `Bot (${bots}).`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo).", `Jolly (${jollyTxt}).`, ladderLabel(scommessaCfg.ladderMode), scommessaCfg.leaderFollowsTrick ? "Chi prende inizia (attivo)." : "Chi prende inizia (disattivo)."] }
       ];
@@ -1126,12 +1100,7 @@
       if (isSolitaire) {
         el("rulesTitle").textContent = "Regolamento · Solitario";
         el("tabSuitsBtn").style.display = "none";
-        el("rulesContent").innerHTML = `
-          <div class="rules-cat"><h3>Obiettivo</h3><ul>
-            <li>Ordina tutte le 40 carte in quattro righe, una per seme, dalla posizione 1 alla 10.</li>
-            <li>Quando un seme non è ancora assegnato, puoi scegliere liberamente una qualsiasi riga vuota: la prima carta collocata ne determina il seme.</li>
-            <li>Le prime 36 carte sono disposte coperte in una griglia di 4 righe e 9 colonne; le altre quattro formano le carte iniziali.</li>
-          </ul></div>`;
+        el("rulesContent").innerHTML = `<div class="rules-cat"><h3>Obiettivo</h3><ul><li>Ordina tutte le 40 carte in quattro righe, una per seme, dalla posizione 1 alla 10.</li></ul></div>`;
         el("suitsContent").innerHTML = "";
       } else {
         const titleGame = ctx.game === "scommessa" ? "Scommessa" : (ctx.game === "uomo_nero" ? "Uomo Nero" : "31");
@@ -1295,9 +1264,7 @@
       el("settingsModal").classList.remove("show");
     };
 
-    window.transferHost = (targetId) => {
-      socket.emit("room:transfer_host", { targetId });
-    };
+    window.transferHost = (targetId) => { socket.emit("room:transfer_host", { targetId }); };
 
     el("qrBox").onclick = () => {
       if (!state) return;
@@ -1316,12 +1283,8 @@
         try { await navigator.share({ title: el("appTitle").textContent, url }); return; }
         catch (err) { if (err?.name === "AbortError") return; }
       }
-      try {
-        await navigator.clipboard.writeText(url);
-        alert("Link copiato");
-      } catch (_) {
-        window.prompt("Copia questo link per condividere la partita:", url);
-      }
+      try { await navigator.clipboard.writeText(url); alert("Link copiato"); }
+      catch (_) { window.prompt("Copia questo link per condividere la partita:", url); }
     };
 
     el("startBtn").onclick = () => { clearEndVisuals(); socket.emit("game:start"); };
@@ -1336,10 +1299,7 @@
 
       const ev = state?.thirtyOneEvent;
       const lostBecauseOf31 = Boolean(
-        ev &&
-        ev.id !== lastThirtyOneLossHandledId &&
-        !ev.winnerIds.includes(state.yourId) &&
-        (state.yourLostLives || 0) > 0
+        ev && ev.id !== lastThirtyOneLossHandledId && !ev.winnerIds.includes(state.yourId) && (state.yourLostLives || 0) > 0
       );
       if (lostBecauseOf31) {
         lastThirtyOneLossHandledId = ev.id;
@@ -1369,7 +1329,7 @@
     el("endGameBtn").onclick = askEnd;
     el("endFrom31Btn").onclick = askEnd;
     el("closeEndBtn").onclick = () => {
-      finalOverlayDismissedKey = `${state?.game}-${state?.handNumber}-${state?.winnerName}-${state?.winnerId === state?.yourId}`;
+      finalOverlayDismissed = true;
       stopAllEndLoops();
       stopFireworks();
       el("endOverlay").classList.remove("show");
@@ -1380,7 +1340,13 @@
         }
       }
     };
-    el("winHomeBtn").onclick = () => { clearEndVisuals(); location.href = location.pathname; };
+    el("winHomeBtn").onclick = () => {
+      clearEndVisuals();
+      localStorage.removeItem("cardRoomSession");
+      savedRoomId = null;
+      socket.emit("room:leave");
+      showGamePicker();
+    };
     function triggerNewLobby() {
       clearEndVisuals();
       socket.emit("game:new_lobby", { name: el("nameInput").value });
@@ -1429,10 +1395,13 @@
       socket.emit("scommessa:play", { index, mode: "max" });
     }
 
-    function cardHtml(c, clickAttr = "", isBack = false, extraClass = "") {
+    function cardHtml(c, clickAttr = "", isBack = false, extraClass = "", jollyMode = null) {
       const cls = `${clickAttr ? "clickable " : ""}${extraClass}`.trim();
-      if (isBack) return `<div class="${cls}" ${clickAttr}><img src="/carte/bg.jpg" class="card-img" alt="Retro" /></div>`;
-      return `<div class="${cls}" ${clickAttr}><img src="${cardImgSrc(c)}" class="card-img" alt="${c.label} ${c.suit}" /></div>`;
+      const arrowHtml = jollyMode === "max"
+        ? `<span class="jolly-arrow max" title="Jolly massimo">▲</span>`
+        : (jollyMode === "min" ? `<span class="jolly-arrow min" title="Jolly minimo">▼</span>` : "");
+      if (isBack) return `<div class="card-slot ${cls}" ${clickAttr}><img src="/carte/bg.jpg" class="card-img" alt="Retro" /></div>`;
+      return `<div class="card-slot ${cls}" ${clickAttr}><img src="${cardImgSrc(c)}" class="card-img" alt="${c.label} ${c.suit}" />${arrowHtml}</div>`;
     }
 
     function calc31(hand) {
@@ -1458,15 +1427,11 @@
       const targetCount = unDrawAnimActive && unHoldTargetCount != null ? unHoldTargetCount : (s.uomoNeroTargetCardCount || 0);
       const targetName = unDrawAnimActive && unHoldTargetName ? unHoldTargetName : s.uomoNeroTargetName;
 
-      el("unTargetLabel").textContent = targetName
-        ? `Carte di ${targetName} (${targetCount})`
-        : "Nessun bersaglio";
+      el("unTargetLabel").textContent = targetName ? `Carte di ${targetName} (${targetCount})` : "Nessun bersaglio";
       el("unTargetCards").innerHTML = Array.from({ length: targetCount }, (_, i) => {
         const isStolen = unDrawAnimActive && unStolenTargetIndex === i;
         const isRevealedHere = unDrawAnimActive && unRevealedTargetSlot === i && unRevealedTargetCard;
-        if (isRevealedHere) {
-          return cardHtml(unRevealedTargetCard, "", false, "un-revealed-target");
-        }
+        if (isRevealedHere) return cardHtml(unRevealedTargetCard, "", false, "un-revealed-target");
         return cardHtml(null, canDraw ? `onclick="drawUomoNero(${i}, this)"` : "", true, isStolen ? "un-stolen-outline" : "");
       }).join("");
 
@@ -1492,7 +1457,6 @@
       const drawEv = s.uomoNeroLastDraw;
       if (!drawEv || drawEv.seq === lastUnDrawSeq) return;
       lastUnDrawSeq = drawEv.seq;
-
       playSound("draw31", () => playTone(520, 0.08, "sine", 0));
 
       if (drawEv.drawerId === s.yourId && drawEv.card) {
@@ -1513,65 +1477,14 @@
           const targetEl = unRevealedTargetSlot != null ? el("unTargetCards")?.children?.[unRevealedTargetSlot] : null;
           const fromRect = targetEl?.getBoundingClientRect() || el("unDrawnPreviewSlot")?.getBoundingClientRect();
           const handRect = el("unHandCards")?.getBoundingClientRect();
-          if (fromRect && handRect) {
-            spawnFlyingCard(cardImgSrc(drawEv.card), fromRect, { left: handRect.right - 104, top: handRect.top }, 340, "anim-draw-down");
-          }
-          unRevealedTargetSlot = null;
-          unRevealedTargetCard = null;
-          unDrawerPreviewCard = drawEv.card;
+          if (fromRect && handRect) spawnFlyingCard(cardImgSrc(drawEv.card), fromRect, { left: handRect.right - 104, top: handRect.top }, 340, "anim-draw-down");
+          unRevealedTargetSlot = null; unRevealedTargetCard = null; unDrawerPreviewCard = drawEv.card;
           renderUomoNeroBoard(s, prevState);
           setTimeout(() => {
-            unDrawAnimActive = false;
-            unDrawerPreviewCard = null;
-            unHoldHandSnapshot = null;
-            unHoldTargetCount = null;
-            unHoldTargetName = null;
-            unStolenTargetIndex = null;
-            if (state && state.game === "uomo_nero") {
-              renderUomoNeroBoard(state, null);
-            }
+            unDrawAnimActive = false; unDrawerPreviewCard = null; unHoldHandSnapshot = null; unHoldTargetCount = null; unHoldTargetName = null; unStolenTargetIndex = null;
+            if (state && state.game === "uomo_nero") renderUomoNeroBoard(state, null);
           }, 340);
         }, 1050);
-        return;
-      }
-
-      if (drawEv.targetId === s.yourId && drawEv.card) {
-        const prevHand = (prevState?.yourHand || []).slice();
-        const pickedIdx = Math.max(0, Math.min(Math.max(0, prevHand.length - 1), Number(drawEv.targetIndex) || 0));
-        const pickedCard = prevHand[pickedIdx] || drawEv.card;
-        unDrawAnimActive = true;
-        unHoldHandSnapshot = prevHand;
-        unDrawerPreviewCard = null;
-        unRevealedTargetSlot = null;
-        unRevealedTargetCard = null;
-        unHoldTargetCount = s.uomoNeroTargetCardCount;
-        unHoldTargetName = s.uomoNeroTargetName;
-        unStolenTargetIndex = null;
-        renderUomoNeroBoard(s, prevState);
-
-        const cardEls = el("unHandCards")?.children;
-        const targetEl = cardEls && cardEls[pickedIdx];
-        if (targetEl) targetEl.classList.add("un-stolen-outline");
-
-        if (unDrawAnimTimer) clearTimeout(unDrawAnimTimer);
-        unDrawAnimTimer = setTimeout(() => {
-          const elNow = el("unHandCards")?.children?.[pickedIdx];
-          const rect = elNow?.getBoundingClientRect();
-          if (rect) {
-            spawnFlyingCard(cardImgSrc(pickedCard), rect, { left: rect.left, top: rect.top - 115 }, 340, "stolen-red");
-          }
-          setTimeout(() => {
-            unDrawAnimActive = false;
-            unHoldHandSnapshot = null;
-            unDrawerPreviewCard = null;
-            unHoldTargetCount = null;
-            unHoldTargetName = null;
-            unStolenTargetIndex = null;
-            if (state && state.game === "uomo_nero") {
-              renderUomoNeroBoard(state, null);
-            }
-          }, 340);
-        }, 1000);
       }
     }
 
@@ -1585,9 +1498,7 @@
     function showEliminatedOverlay() {
       const overlay = el("eliminatedOverlay");
       if (!overlay) return;
-      overlay.classList.remove("show");
-      void overlay.offsetWidth;
-      overlay.classList.add("show");
+      overlay.classList.remove("show"); void overlay.offsetWidth; overlay.classList.add("show");
       if (eliminatedToastTimer) clearTimeout(eliminatedToastTimer);
       eliminatedToastTimer = setTimeout(() => overlay.classList.remove("show"), 1000);
     }
@@ -1598,6 +1509,7 @@
       const handChanged = prevState && prevState.handNumber !== s.handNumber;
       const enteredPlaying = s.phase === "playing" && prevState?.phase !== "playing";
       if (handChanged || enteredPlaying) {
+        finalOverlayDismissed = false;
         document.body.classList.remove("safe-theme", "safe-pulse");
         el("feltUomoNero").classList.remove("safe-felt");
         if (handChanged) {
@@ -1637,11 +1549,8 @@
         el("startBtn").disabled = s.players.length < 2;
         el("startBtn").textContent = s.players.length < 2 ? "Servono almeno 2 giocatori" : "Avvia partita";
         const parts = [`${s.botCountSetting} bot`];
-        if (s.game === "uomo_nero") {
-          parts.unshift(s.uomoNeroLivesMode ? `a vite (${s.livesSetting})` : "classifica");
-        } else {
-          parts.unshift(`${s.livesSetting} vite`);
-        }
+        if (s.game === "uomo_nero") parts.unshift(s.uomoNeroLivesMode ? `a vite (${s.livesSetting})` : "classifica");
+        else parts.unshift(`${s.livesSetting} vite`);
         if (s.game === "31" && s.noMercy31) parts.push("senza pietà");
         if (s.timerEnabled) parts.push(`${s.turnTimerSetting} sec`);
         if (s.game === "scommessa" && s.scommessaSettings) {
@@ -1704,18 +1613,13 @@
         playSound("playCard", () => playTone(480, 0.07, "sine", 0));
       } else if (s.lastSoundCue === "safe_exit") {
         playSound("trickWin", () => { playTone(587, 0.1, "triangle", 0); playTone(784, 0.15, "triangle", 0.1); });
-      } else if (s.lastSoundCue === "trick_win" && s.lastTrickWinnerId === s.yourId && s.trickSeq !== lastTrickSoundSeq) {
+      } else if (s.lastSoundCue === "trick_win" && s.trickSeq !== lastTrickSoundSeq) {
         lastTrickSoundSeq = s.trickSeq;
-        playSound("trickWin", () => { playTone(587, 0.1, "triangle", 0); playTone(784, 0.15, "triangle", 0.1); });
-        const cards = el("trickCards").querySelectorAll(".card-img");
-        const feltRect = el("feltScommessa").getBoundingClientRect();
-        const centerX = feltRect.left + feltRect.width / 2;
-        cards.forEach((img) => {
-          const r = img.getBoundingClientRect();
-          const dx = centerX - (r.left + r.width / 2);
-          img.style.setProperty("--collect-x", `${dx}px`);
-          img.parentElement.classList.add("anim-trick-collect");
-        });
+        if (s.lastTrickWinnerId === s.yourId) {
+          playSound("trickWin", () => { playTone(587, 0.1, "triangle", 0); playTone(784, 0.15, "triangle", 0.1); });
+          const slots = el("trickCards").querySelectorAll(".card-slot");
+          slots.forEach((slot) => slot.classList.add("anim-trick-collect-down"));
+        }
       } else if (s.lastSoundCue === "reveal_end") {
         const rk = `${s.handNumber}-reveal`;
         if (rk !== lastRoundSoundKey) {
@@ -1728,21 +1632,14 @@
         if (rk !== lastRoundSoundKey) {
           lastRoundSoundKey = rk;
           const hasPending31Loss = Boolean(
-            s.thirtyOneEvent &&
-            s.thirtyOneEvent.id !== lastThirtyOneLossHandledId &&
-            !s.thirtyOneEvent.winnerIds.includes(s.yourId) &&
-            (s.yourLostLives || 0) > 0
+            s.thirtyOneEvent && s.thirtyOneEvent.id !== lastThirtyOneLossHandledId && !s.thirtyOneEvent.winnerIds.includes(s.yourId) && (s.yourLostLives || 0) > 0
           );
-          if ((s.yourLostLives || 0) > 0 && !hasPending31Loss) {
-            triggerLifeFlash();
-          }
+          if ((s.yourLostLives || 0) > 0 && !hasPending31Loss) triggerLifeFlash();
         }
       }
 
       const turnKey = `${s.handNumber}-${s.phase}-${s.turnIndex}`;
-      if (isMyTurn && turnKey !== lastTurnKey) {
-        playTone(660, 0.1, "sine", 0); playTone(880, 0.12, "sine", 0.09);
-      }
+      if (isMyTurn && turnKey !== lastTurnKey) { playTone(660, 0.1, "sine", 0); playTone(880, 0.12, "sine", 0.09); }
       lastTurnKey = turnKey;
 
       const me = s.players.find((p) => p.id === s.yourId);
@@ -1769,9 +1666,7 @@
         if (lostLife) badges.push(`<span class="mini-badge loss">-1 vita</span>`);
         if (eliminated) badges.push(`<span class="mini-badge eliminated-badge">ELIMINATO</span>`);
         if (s.game === "uomo_nero" && p.isOut && p.lives > 0) badges.push(`<span class="mini-badge safe-badge">SALVO</span>`);
-        const miniCardsHtml = (s.game === "uomo_nero" && !p.isOut && !eliminated)
-          ? renderUomoNeroMiniCards(p.cardCount)
-          : "";
+        const miniCardsHtml = (s.game === "uomo_nero" && !p.isOut && !eliminated) ? renderUomoNeroMiniCards(p.cardCount) : "";
         return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""} ${eliminated ? "eliminated" : ""} ${lostLife ? "lost-life" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div>${miniCardsHtml}</div>`;
       }).join("");
 
@@ -1795,23 +1690,16 @@
             }
           } else {
             const rankTxt = ordinalLabel(exitEv.rank);
-            if (exitEv.playerId === s.yourId) {
-              showFinalEndOverlay(true, s.yourId, rankTxt);
-            } else {
-              showToastBanner(`${exitEv.playerName} ha vinto · ${rankTxt}`, "gold", 1050);
-            }
+            if (exitEv.playerId === s.yourId) showFinalEndOverlay(true, s.yourId, rankTxt);
+            else showToastBanner(`${exitEv.playerName} ha vinto · ${rankTxt}`, "gold", 1050);
           }
         }
 
         const lostLifeEv = s.uomoNeroLostLifeEvent;
         if (lostLifeEv && lostLifeEv.id !== lastUnLostLifeEventId) {
           lastUnLostLifeEventId = lostLifeEv.id;
-          if (lostLifeEv.loserId === s.yourId) {
-            triggerLifeFlash();
-            showToastBanner("Hai perso 1 vita", "red", 1350);
-          } else {
-            showToastBanner(`${lostLifeEv.loserName} ha perso 1 vita`, "red", 1250);
-          }
+          if (lostLifeEv.loserId === s.yourId) { triggerLifeFlash(); showToastBanner("Hai perso 1 vita", "red", 1350); }
+          else showToastBanner(`${lostLifeEv.loserName} ha perso 1 vita`, "red", 1250);
         } else if (s.uomoNeroLivesMode && ["round_over", "finished"].includes(s.phase) && (s.yourLostLives || 0) > 0 && lastRoundSoundKey !== `${s.handNumber}-un-lost`) {
           lastRoundSoundKey = `${s.handNumber}-un-lost`;
           triggerLifeFlash();
@@ -1822,9 +1710,7 @@
         triggerUomoNeroDrawAnimations(s, prevState);
 
         const rankings = s.uomoNeroRankings || [];
-        const newGameBtnHtml = s.phase === "finished"
-          ? `<button type="button" id="unNewGameBtn" onclick="triggerNewLobby()">Nuova partita</button>`
-          : "";
+        const newGameBtnHtml = s.phase === "finished" ? `<button type="button" id="unNewGameBtn" onclick="triggerNewLobby()">Nuova partita</button>` : "";
         el("summaryBox").innerHTML = (rankings.length || newGameBtnHtml)
           ? `<div class="panel stack">${rankings.length ? `<strong>Ordine di uscita</strong>${rankings.map((id, i) => {
               const pl = s.players.find((x) => x.id === id);
@@ -1834,17 +1720,11 @@
           : "";
 
         if (s.phase === "finished") {
-          if (s.uomoNeroLivesMode) {
-            const iWon = Boolean(s.winnerId && s.winnerId === s.yourId);
-            showFinalEndOverlay(iWon, s.winnerName);
-          } else {
+          if (s.uomoNeroLivesMode) showFinalEndOverlay(Boolean(s.winnerId && s.winnerId === s.yourId), s.winnerName);
+          else {
             const rankIdx = rankings.indexOf(s.yourId);
-            const isLoser = s.yourId === s.uomoNeroLoserId;
-            if (isLoser) {
-              showFinalEndOverlay(false, s.winnerName);
-            } else if (rankIdx >= 0) {
-              showFinalEndOverlay(true, s.winnerName, ordinalLabel(rankIdx + 1));
-            }
+            if (s.yourId === s.uomoNeroLoserId) showFinalEndOverlay(false, s.winnerName);
+            else if (rankIdx >= 0) showFinalEndOverlay(true, s.winnerName, ordinalLabel(rankIdx + 1));
           }
         }
         return;
@@ -1879,7 +1759,6 @@
           lastToastId = s.thirtyOneEvent.id;
           const iWon31 = s.thirtyOneEvent.winnerIds.includes(s.yourId);
           showToastBanner("31 servito", iWon31 ? "gold" : "red", 2200);
-
           if (s.thirtyOneEvent.id !== lastThirtyOneSoundId) {
             lastThirtyOneSoundId = s.thirtyOneEvent.id;
             startLoopSound("thirtyOneLoop");
@@ -1915,11 +1794,8 @@
         el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel ${r.lostLife ? "loser" : ""}"><div class="row" style="justify-content:space-between">${playerNameHtml(r, s.hostId)}<strong> — ${r.score} pt — ♥ ${r.lives}</strong>${r.lostLife ? `<span class="mini-badge loss">-1 vita</span>` : ""}</div><div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
 
         if (isFinished) {
-          if (s.thirtyOneEvent && call31DismissedKey !== `event-${s.thirtyOneEvent.id}`) {
-            pendingEndOverlay = { iWon, winnerName: s.winnerName };
-          } else {
-            showFinalEndOverlay(iWon, s.winnerName);
-          }
+          if (s.thirtyOneEvent && call31DismissedKey !== `event-${s.thirtyOneEvent.id}`) pendingEndOverlay = { iWon, winnerName: s.winnerName };
+          else showFinalEndOverlay(iWon, s.winnerName);
         }
       } else {
         el("table31").style.display = "none";
@@ -1956,7 +1832,10 @@
           el("headNoBtn").disabled = Boolean(me.headChoice);
         } else {
           el("centerLabel").textContent = "Tavolo";
-          el("trickCards").innerHTML = plays.map((tp, idx) => `<div class="${idx === newPlayIdx ? "anim-play-table" : ""}"><div class="muted">${tp.playerName}</div>${cardHtml(tp.card)}</div>`).join("");
+          el("trickCards").innerHTML = plays.map((tp, idx) => {
+            const jollyMode = tp.isJolly ? (tp.mode === "min" ? "min" : "max") : null;
+            return `<div class="${idx === newPlayIdx ? "anim-play-table" : ""}"><div class="muted">${tp.playerName}</div>${cardHtml(tp.card, "", false, "", jollyMode)}</div>`;
+          }).join("");
           el("headBar").style.display = "none";
           el("handScommessaWrap").style.display = "block";
           const canPlay = s.phase === "playing" && cur && cur.id === s.yourId && !s.pendingSpecial;
@@ -1970,7 +1849,7 @@
       }
     });
 
-    // SOLITARIO: modalità locale, completamente manuale e senza comunicazione con il server.
+    // SOLITARIO: modalità locale
     const SOL_SUITS = ["Denari", "Coppe", "Spade", "Bastoni"];
     let solitaire = null;
     let solitaireChainTimer = null;
@@ -1992,9 +1871,7 @@
         if (card && solIsCorrect(card, row, col)) score++;
       });
       for (let row = 0; row < 4; row++) {
-        if (solitaire.rowSuits[row] && Array.from({length:10}, (_, col) => solitaire.slots[solSlotId(row,col)]).every((card, col) => card && solIsCorrect(card,row,col))) {
-          completedRows.add(row);
-        }
+        if (solitaire.rowSuits[row] && Array.from({length:10}, (_, col) => solitaire.slots[solSlotId(row,col)]).every((card, col) => card && solIsCorrect(card,row,col))) completedRows.add(row);
       }
       return score + completedRows.size * 5;
     }
@@ -2036,23 +1913,16 @@
       if (rowSuit === null) solitaire.rowSuits[row] = card.suit;
       const displaced = solitaire.slots[id];
       solitaire.slots[id] = card;
-      if (card.num === 10) solitaire.hasTenthColumn = true;
       solitaire.current = null;
       playSound("playCard", () => playTone(480, .07, "sine", 0));
-      if (displaced) {
-        solitaire.hidden.delete(id);
-        playSound("reveal", () => playTone(520, .14, "sine", 0));
-      }
+      if (displaced) { solitaire.hidden.delete(id); playSound("reveal", () => playTone(520, .14, "sine", 0)); }
       if (card.num === 10) {
         playSound("lifeLost", () => playTone(150, .09, "square", 0));
         solAdvanceToInitial("Re scoperto: catena interrotta. Scegli un'altra carta iniziale.");
       } else if (displaced) {
-        solitaire.current = displaced;
-        solitaire.phase = "chain";
+        solitaire.current = displaced; solitaire.phase = "chain";
         el("solitaireStatus").textContent = "Nuova carta scoperta: scegli dove collocarla";
-      } else {
-        solAdvanceToInitial("Posizione libera: scegli un'altra carta iniziale.");
-      }
+      } else solAdvanceToInitial("Posizione libera: scegli un'altra carta iniziale.");
       solRender();
     }
     function solAdvanceToInitial(message) {
@@ -2062,45 +1932,30 @@
     }
     function solBeginReveal() {
       if (!solitaire || solitaire.phase === "finished") return;
-      solitaire.phase = "reveal";
-      solitaire.current = null;
-      solitaire.selected = null;
-      solitaire.pairs = solFindPairs();
-      el("solitaireFinalPanel").style.display = "flex";
-      el("solitaireCurrentWrap").style.display = "none";
+      solitaire.phase = "reveal"; solitaire.current = null; solitaire.selected = null; solitaire.pairs = solFindPairs();
+      el("solitaireFinalPanel").style.display = "flex"; el("solitaireCurrentWrap").style.display = "none";
       el("solitaireStatus").textContent = "Scopri manualmente le carte rimaste";
-      el("solitaireSwapHint").textContent = "Tocca le carte coperte una alla volta; poi seleziona le coppie illuminate.";
       solRender();
       if (solitaire.hidden.size === 0 && solitaire.pairs.length === 0) solFinish();
     }
     function solReveal(id) {
       if (!solitaire || solitaire.phase !== "reveal" || !solitaire.hidden.has(id)) return;
-      solitaire.hidden.delete(id);
-      playSound("reveal", () => playTone(520, .14, "sine", 0));
-      solitaire.pairs = solFindPairs();
-      solRender();
+      solitaire.hidden.delete(id); playSound("reveal", () => playTone(520, .14, "sine", 0));
+      solitaire.pairs = solFindPairs(); solRender();
       if (solitaire.hidden.size === 0 && solitaire.pairs.length === 0) solFinish();
     }
     function solSelect(id) {
       if (!solitaire || solitaire.phase !== "reveal" || solitaire.hidden.has(id)) return;
       const pair = solitaire.pairs.find(([a,b]) => a === id || b === id);
       if (!pair) return;
-      if (solitaire.selected === null) {
-        solitaire.selected = id;
-        el("solitaireSwapHint").textContent = "Ora tocca l'altra carta illuminata della coppia.";
-        solRender();
-        return;
-      }
+      if (solitaire.selected === null) { solitaire.selected = id; solRender(); return; }
       if (solitaire.selected === id) { solitaire.selected = null; solRender(); return; }
       const a = solitaire.selected, b = id;
       const valid = solitaire.pairs.some(([x,y]) => (x === a && y === b) || (x === b && y === a));
       if (!valid) { solitaire.selected = pair.includes(a) ? a : id; solRender(); return; }
       [solitaire.slots[a], solitaire.slots[b]] = [solitaire.slots[b], solitaire.slots[a]];
-      solitaire.selected = null;
-      playSound("playCard", () => playTone(480, .07, "sine", 0));
-      solitaire.pairs = solFindPairs();
-      el("solitaireSwapHint").textContent = "Scambio completato.";
-      solRender();
+      solitaire.selected = null; playSound("playCard", () => playTone(480, .07, "sine", 0));
+      solitaire.pairs = solFindPairs(); solRender();
       if (solitaire.hidden.size === 0 && solitaire.pairs.length === 0) solFinish();
     }
     function solRender() {
@@ -2109,38 +1964,27 @@
       const pairIds = new Set(solitaire.pairs.flat());
       const completedRows = new Set();
       for (let r = 0; r < 4; r++) {
-        if (solitaire.rowSuits[r] && Array.from({length:10}, (_, c) => solitaire.slots[solSlotId(r,c)])
-          .every((card, c) => card && solIsCorrect(card, r, c))) completedRows.add(r);
+        if (solitaire.rowSuits[r] && Array.from({length:10}, (_, c) => solitaire.slots[solSlotId(r,c)]).every((card, c) => card && solIsCorrect(card, r, c))) completedRows.add(r);
       }
       const showFinalErrors = solitaire.phase === "finished";
       board.classList.toggle("perfect-win", solitaire.perfectWin === true);
       board.innerHTML = "";
-      const visibleColumns = 10;
-      board.style.gridTemplateColumns = `repeat(${visibleColumns}, minmax(0, 1fr))`;
       for (let row = 0; row < 4; row++) {
-        for (let col = 0; col < visibleColumns; col++) {
+        for (let col = 0; col < 10; col++) {
           const id = solSlotId(row,col), card = solitaire.slots[id];
           const slot = document.createElement("div");
           slot.dataset.slotId = String(id);
           const isCorrect = card && solIsCorrect(card, row, col);
           const rowComplete = completedRows.has(row);
           slot.className = `solitaire-slot${card ? "" : " empty"}${solitaire.selected === id ? " selected" : ""}`;
-          if (rowComplete) {
-            slot.classList.add("row-complete");
-            if (col === 0) slot.classList.add("row-start");
-            if (col === 9) slot.classList.add("row-end");
-          }
+          if (rowComplete) { slot.classList.add("row-complete"); if (col === 0) slot.classList.add("row-start"); if (col === 9) slot.classList.add("row-end"); }
           if (showFinalErrors && card && !isCorrect) slot.classList.add("misplaced");
-          if (solitaire.phase === "chain" && solitaire.current) {
-            slot.classList.add("clickable");
-            slot.title = `Scegli posizione ${col + 1}, riga ${row + 1}`;
-            slot.onclick = () => solPlaceAt(id);
-          }
+          if (solitaire.phase === "chain" && solitaire.current) { slot.classList.add("clickable"); slot.onclick = () => solPlaceAt(id); }
           if (card) {
             const img = document.createElement("img"); img.className = "sol-card";
             if (solitaire.hidden.has(id)) {
               img.src = "/carte/bg.jpg"; img.alt = "Carta coperta";
-              if (solitaire.phase === "reveal") { const btn = document.createElement("button"); btn.type="button"; btn.setAttribute("aria-label",`Scopri carta riga ${row+1}, colonna ${col+1}`); btn.appendChild(img); btn.onclick=()=>solReveal(id); slot.appendChild(btn); }
+              if (solitaire.phase === "reveal") { const btn = document.createElement("button"); btn.type="button"; btn.appendChild(img); btn.onclick=()=>solReveal(id); slot.appendChild(btn); }
               else slot.appendChild(img);
             } else {
               img.src = solCardSrc(card); img.alt = solCardName(card);
@@ -2152,44 +1996,31 @@
           board.appendChild(slot);
         }
       }
-      let legend = el("solitaireLegend");
-      if (!legend) { legend=document.createElement("div"); legend.id="solitaireLegend"; legend.className="row"; legend.style.justifyContent="space-around"; board.parentElement.appendChild(legend); }
-      legend.innerHTML = solitaire.rowSuits.map((s,i)=>`<span class="chip">Riga ${i+1}: ${s || "—"}</span>`).join("");
       el("solitaireMoves").textContent = `Punteggio: ${solScore()}/60`;
       const available = solitaire.reserveUsed.filter(v => !v).length;
       el("solitaireReserveCount").textContent = `${available} disponibili`;
       el("solitaireReserve").innerHTML = solitaire.reserve.map((c,i) => {
         const used = solitaire.reserveUsed[i];
-        return `<button type="button" class="solitaire-stock-card" ${used || solitaire.phase !== "choose" ? "disabled" : ""} aria-label="Scopri carta iniziale ${i+1}" onclick="solChooseInitial(${i})"><img class="sol-card back" style="width:52px;height:82px" src="${used ? solCardSrc(c) : "/carte/bg.jpg"}" alt="${used ? solCardName(c) : "Carta iniziale coperta"}"></button>`;
+        return `<button type="button" class="solitaire-stock-card" ${used || solitaire.phase !== "choose" ? "disabled" : ""} onclick="solChooseInitial(${i})"><img class="sol-card back" style="width:52px;height:82px" src="${used ? solCardSrc(c) : "/carte/bg.jpg"}" alt="Carta iniziale"></button>`;
       }).join("");
       if (solitaire.current && solitaire.phase === "chain") {
-        el("solitaireCurrentWrap").style.display = "flex"; el("solitaireCurrent").src = solCardSrc(solitaire.current); el("solitaireCurrent").alt = solCardName(solitaire.current);
+        el("solitaireCurrentWrap").style.display = "flex"; el("solitaireCurrent").src = solCardSrc(solitaire.current);
         const assignedRow = solExpectedRow(solitaire.current.suit);
         el("solitaireCurrentHint").textContent = assignedRow >= 0
-          ? `Carta: ${solCardName(solitaire.current)} · clicca la posizione ${solitaire.current.num} della riga ${assignedRow + 1}`
-          : `Carta: ${solCardName(solitaire.current)} · scegli una riga libera e clicca la colonna ${solitaire.current.num}`;
+          ? `Carta: ${solCardName(solitaire.current)} · posizione ${solitaire.current.num}, riga ${assignedRow + 1}`
+          : `Carta: ${solCardName(solitaire.current)} · scegli una riga libera, colonna ${solitaire.current.num}`;
       } else el("solitaireCurrentWrap").style.display = "none";
-      if (solitaire.phase === "reveal") {
-        el("solitaireRevealProgress").textContent = `${36-solitaire.hidden.size}/36 carte scoperte`;
-        el("solitaireFinishBtn").style.display = "none";
-        if (solitaire.pairs.length === 0 && solitaire.hidden.size === 0) el("solitaireSwapHint").textContent = "Nessun altro scambio possibile.";
-      }
+      if (solitaire.phase === "reveal") el("solitaireRevealProgress").textContent = `${36-solitaire.hidden.size}/36 carte scoperte`;
     }
     function solFinish() {
       if (!solitaire || solitaire.phase === "finished") return;
       const score = solScore();
-      const allCardsCorrect = solitaire.slots.length === 40 && solitaire.slots.every((card, id) =>
-        card && solIsCorrect(card, Math.floor(id / 10), id % 10));
-      const perfectWin = score === 60 && allCardsCorrect && solitaire.rowSuits.every(suit => Boolean(suit));
-      solitaire.perfectWin = perfectWin;
-      solitaire.phase = "finished";
-      el("solitaireFinalPanel").style.display = "none";
-      el("solitaireResult").style.display = "flex";
+      const perfectWin = score === 60 && solitaire.rowSuits.every(Boolean);
+      solitaire.perfectWin = perfectWin; solitaire.phase = "finished";
+      el("solitaireFinalPanel").style.display = "none"; el("solitaireResult").style.display = "flex";
       el("solitaireScore").textContent = `${perfectWin ? 60 : score}/60`;
-      el("solitaireResultText").textContent = perfectWin ? "Hai completato perfettamente il solitario!" : `Punteggio finale: ${score} punti su 60 (carte corrette e bonus righe complete).`;
-      el("solitaireStatus").textContent = perfectWin ? "Solitario completato" : "Partita terminata";
+      el("solitaireResultText").textContent = perfectWin ? "Hai completato perfettamente il solitario!" : `Punteggio finale: ${score} punti su 60.`;
       if (perfectWin) { startFireworks(); playSound("victoryLoop", () => playTone(784,.15,"triangle",0)); }
-      else { stopFireworks(); }
       solRender();
     }
     function startSolitaire() {
@@ -2198,7 +2029,7 @@
       SOL_SUITS.forEach(suit => { for (let num=1; num<=10; num++) deck.push({num,suit}); });
       solShuffle(deck);
       const gridCards = deck.slice(0,36), reserve = deck.slice(36);
-      solitaire = { slots:Array(40).fill(null), hidden:new Set(), reserve, reserveUsed:[false,false,false,false], current:null, rowSuits:[null,null,null,null], phase:"choose", pairs:[], selected:null, hasTenthColumn:false };
+      solitaire = { slots:Array(40).fill(null), hidden:new Set(), reserve, reserveUsed:[false,false,false,false], current:null, rowSuits:[null,null,null,null], phase:"choose", pairs:[], selected:null };
       gridCards.forEach((card,i)=>{ const id = solSlotId(Math.floor(i / 9), i % 9); solitaire.slots[id] = card; solitaire.hidden.add(id); });
       el("gamePicker").style.display="none"; el("authScreen").style.display="none"; el("lobbyScreen").style.display="none"; el("gameScreen").style.display="none";
       el("solitaireScreen").style.display="flex"; el("appTitle").textContent="Solitario";
