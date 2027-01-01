@@ -304,6 +304,41 @@ function handleTimeout(room) {
   } else if (room.phase === "head_decision") submitHeadChoice(room, current.id, "no");
 }
 
+function removePlayerFromRoom(socket) {
+  const code = socket.data.roomCode;
+  if (!code) return;
+  const room = rooms.get(code);
+  socket.leave(code);
+  socket.data.roomCode = null;
+  if (!room) return;
+
+  room.players = room.players.filter((p) => p.id !== socket.id);
+  const humans = room.players.filter((p) => !p.isBot);
+  if (humans.length === 0) {
+    clearRoomTimers(room);
+    rooms.delete(code);
+    return;
+  }
+  if (room.hostId === socket.id) {
+    room.hostId = humans[0].id;
+  }
+  if (room.phase === "lobby") {
+    syncBotsToCapacity(room, room.botCountSetting);
+    broadcastRoom(room);
+  } else {
+    clearRoomTimers(room);
+    room.phase = "lobby";
+    room.pendingDraw = null;
+    room.pendingSpecial = null;
+    room.trickPlays = [];
+    room.scommessaSummary = null;
+    room.revealedHands = null;
+    for (const p of room.players) { p.hand = []; p.lives = room.livesSetting; p.bid = null; p.tricks = 0; p.headChoice = null; }
+    io.to(room.code).emit("timer:tick", { active: false, seconds: 0 });
+    broadcastRoom(room);
+  }
+}
+
 /* ==================== LOGICA 31 ==================== */
 function startHand31(room) {
   clearRoomTimers(room);
@@ -689,280 +724,4 @@ function botEstimateBid(room, bot) {
 
 function botChooseCardPlay(room, bot) {
   const special = room.scommessaSettings.specialCard;
-  const needTricks = (bot.bid ?? 0) - (bot.tricks || 0);
-  const remainingTricks = bot.hand.length;
-
-  let currentBestPower = -Infinity;
-  for (const tp of room.trickPlays || []) {
-    currentBestPower = Math.max(currentBestPower, cardPower(tp.card, special, tp.mode, false));
-  }
-
-  let chosenIdx = 0;
-  let chosenMode = "max";
-
-  if (needTricks <= 0) {
-    let bestScore = Infinity;
-    bot.hand.forEach((c, idx) => {
-      const isSpec = isSpecialCard(c, special);
-      const mode = isSpec ? "min" : "max";
-      const pwr = cardPower(c, special, mode, false);
-      if (pwr < bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = mode; }
-    });
-  } else if (needTricks >= remainingTricks) {
-    let bestScore = -Infinity;
-    bot.hand.forEach((c, idx) => {
-      const pwr = cardPower(c, special, "max", false);
-      if (pwr > bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = "max"; }
-    });
-  } else {
-    const winners = bot.hand
-      .map((c, idx) => ({ c, idx, pwr: cardPower(c, special, "max", false) }))
-      .filter((x) => x.pwr > currentBestPower)
-      .sort((a, b) => a.pwr - b.pwr);
-    if (winners.length > 0) {
-      chosenIdx = winners[0].idx;
-      chosenMode = "max";
-    } else {
-      let bestScore = Infinity;
-      bot.hand.forEach((c, idx) => {
-        const isSpec = isSpecialCard(c, special);
-        const mode = isSpec ? "min" : "max";
-        const pwr = cardPower(c, special, mode, false);
-        if (pwr < bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = mode; }
-      });
-    }
-  }
-  return { index: chosenIdx, mode: chosenMode };
-}
-
-function scheduleBotScommessa(room) {
-  if (room.phase !== "bidding" && room.phase !== "playing") return;
-  const p = room.players[room.turnIndex];
-  if (!p || !p.isBot || p.lives <= 0) return;
-
-  room.botTimeout = setTimeout(() => {
-    if (room.phase === "bidding") {
-      submitBidScommessa(room, p.id, botEstimateBid(room, p));
-    } else if (room.phase === "playing") {
-      const move = botChooseCardPlay(room, p);
-      playCardScommessa(room, p.id, move.index, move.mode);
-    }
-  }, 750);
-}
-
-function scheduleBotHeadDecisions(room) {
-  if (room.phase !== "head_decision") return;
-  const special = room.scommessaSettings.specialCard;
-  for (const p of room.players) {
-    if (!p.isBot || p.lives <= 0 || p.headChoice) continue;
-    const others = activePlayers(room).filter((o) => o.id !== p.id);
-    const maxOtherPower = others.reduce(
-      (m, o) => Math.max(m, cardPower(o.hand[0], special, "max", true)),
-      -Infinity
-    );
-    const choice = maxOtherPower < 68 ? "yes" : "no";
-    submitHeadChoice(room, p.id, choice);
-  }
-}
-
-io.on("connection", (socket) => {
-  socket.on("room:create", ({ name, game = "31", lives, botCount = 2, timerEnabled = false, turnTimer = 30, scommessaSettings = {} }) => {
-    const cleanGame = game === "scommessa" ? "scommessa" : "31";
-    const defaultLives = cleanGame === "scommessa" ? 2 : 3;
-    const code = makeCode();
-    const room = {
-      code,
-      game: cleanGame,
-      hostId: socket.id,
-      phase: "lobby",
-      handNumber: 0,
-      turnCountInHand: 0,
-      livesSetting: Math.max(1, Math.min(10, Number(lives) || defaultLives)),
-      botCountSetting: 0,
-      timerEnabled: Boolean(timerEnabled),
-      turnTimerSetting: Math.max(5, Math.min(180, Number(turnTimer) || 30)),
-      turnRemaining: 0,
-      timerInterval: null,
-      botTimeout: null,
-      lastLoserIds: [],
-      lastLostByPlayer: {},
-      lastTrickWinnerId: null,
-      trickSeq: 0,
-      thirtyOneEvent: null,
-      lastSoundCue: null,
-      deck: [],
-      discard: [],
-      cardsPerHand: null,
-      dealerIndex: 0,
-      handLeadIndex: 0,
-      trickLeadIndex: 0,
-      scaleDir: -1,
-      trickPlays: [],
-      trickNumber: 0,
-      scommessaSettings: {
-        specialCard: normalizeSpecialCard(scommessaSettings.specialCard),
-        ladderBounce: Boolean(scommessaSettings.ladderBounce),
-        leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick)
-      },
-      players: [{
-        id: socket.id,
-        name: (name || "Giocatore 1").trim().slice(0, 16),
-        isBot: false,
-        lives: Math.max(1, Math.min(10, Number(lives) || defaultLives)),
-        hand: [], bid: null, tricks: 0, headChoice: null
-      }],
-      turnIndex: 0,
-      knockerId: null,
-      remainingTurnsAfterKnock: null,
-      pendingDraw: null,
-      pendingSpecial: null,
-      lastEvent: "Sala d'attesa."
-    };
-    syncBotsToCapacity(room, botCount);
-    rooms.set(code, room);
-    socket.join(code);
-    socket.data.roomCode = code;
-    broadcastRoom(room);
-  });
-
-  socket.on("room:join", ({ code, name }) => {
-    const room = rooms.get((code || "").trim().toUpperCase());
-    if (!room) return socket.emit("error:msg", "Codice stanza non valido.");
-    if (room.phase !== "lobby") return socket.emit("error:msg", "La partita è già iniziata.");
-    const humans = room.players.filter((p) => !p.isBot);
-    if (humans.length >= maxPlayersForGame(room.game)) return socket.emit("error:msg", "La lobby è piena.");
-    const botsCount = room.players.filter((p) => p.isBot).length;
-    const nextBots = Math.min(botsCount, maxPlayersForGame(room.game) - humans.length - 1);
-    room.players = [...humans, {
-      id: socket.id,
-      name: (name || "Giocatore").trim().slice(0, 16),
-      isBot: false, lives: room.livesSetting, hand: [], bid: null, tricks: 0, headChoice: null
-    }];
-    syncBotsToCapacity(room, nextBots);
-    socket.join(room.code);
-    socket.data.roomCode = room.code;
-    broadcastRoom(room);
-  });
-
-  socket.on("room:settings", ({ lives, botCount, timerEnabled, turnTimer, scommessaSettings }) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.hostId !== socket.id || room.phase !== "lobby") return;
-    room.livesSetting = Math.max(1, Math.min(10, Number(lives) || room.livesSetting));
-    room.timerEnabled = Boolean(timerEnabled);
-    room.turnTimerSetting = Math.max(5, Math.min(180, Number(turnTimer) || 30));
-    if (scommessaSettings && room.game === "scommessa") {
-      room.scommessaSettings = {
-        specialCard: normalizeSpecialCard(scommessaSettings.specialCard),
-        ladderBounce: Boolean(scommessaSettings.ladderBounce),
-        leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick)
-      };
-    }
-    syncBotsToCapacity(room, botCount);
-    for (const p of room.players) p.lives = room.livesSetting;
-    broadcastRoom(room);
-  });
-
-  socket.on("game:start", () => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.hostId !== socket.id) return;
-    room.handNumber = 0;
-    room.cardsPerHand = null;
-    room.dealerIndex = 0;
-    for (const p of room.players) p.lives = room.livesSetting;
-    room.players = shuffle(room.players);
-    if (room.game === "scommessa") startHandScommessa(room);
-    else startHand31(room);
-  });
-
-  socket.on("game:next_round", () => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.hostId !== socket.id || room.phase !== "round_over") return;
-    if (room.game === "scommessa") startHandScommessa(room);
-    else startHand31(room);
-  });
-
-  socket.on("game:end", () => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.hostId !== socket.id) return;
-    clearRoomTimers(room);
-    room.phase = "lobby";
-    room.pendingDraw = null;
-    room.pendingSpecial = null;
-    room.trickPlays = [];
-    room.scommessaSummary = null;
-    room.revealedHands = null;
-    for (const p of room.players) { p.hand = []; p.lives = room.livesSetting; p.bid = null; p.tricks = 0; p.headChoice = null; }
-    io.to(room.code).emit("timer:tick", { active: false, seconds: 0 });
-    broadcastRoom(room);
-  });
-
-  socket.on("turn:knock", () => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.game !== "31" || room.phase !== "playing" || room.pendingDraw) return;
-    const cur = room.players[room.turnIndex];
-    if (!cur || cur.id !== socket.id || room.knockerId) return;
-    room.knockerId = cur.id;
-    room.remainingTurnsAfterKnock = Math.max(0, activePlayers(room).length - 1);
-    room.lastEvent = `${cur.name} ha bussato.`;
-    room.lastSoundCue = "knock";
-    advanceTurn31(room);
-  });
-  socket.on("turn:draw", ({ source }) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.game !== "31" || room.phase !== "playing" || room.pendingDraw) return;
-    const cur = room.players[room.turnIndex];
-    if (!cur || cur.id !== socket.id) return;
-    const card = source === "discard" ? room.discard.pop() : (ensureDeck31(room) ? room.deck.pop() : null);
-    if (!card) return;
-    room.pendingDraw = { playerId: socket.id, card };
-    room.lastSoundCue = "draw";
-    broadcastRoom(room);
-  });
-  socket.on("turn:discard", ({ index }) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.game !== "31" || room.phase !== "playing" || !room.pendingDraw) return;
-    const cur = room.players[room.turnIndex];
-    if (!cur || cur.id !== socket.id) return;
-    const pool = [...cur.hand, room.pendingDraw.card];
-    const idx = index === "drawn" ? pool.length - 1 : Number(index);
-    room.discard.push(pool.splice(idx, 1)[0]);
-    cur.hand = pool;
-    room.pendingDraw = null;
-    if (handScore31(cur.hand) === 31) return resolveThirtyOne31(room, [cur]);
-    advanceTurn31(room);
-  });
-  socket.on("turn:call31", () => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.game !== "31" || room.phase !== "playing") return;
-    const cur = room.players[room.turnIndex];
-    if (cur && cur.id === socket.id && handScore31(cur.hand) === 31) resolveThirtyOne31(room, [cur]);
-  });
-
-  socket.on("scommessa:bid", ({ bid }) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (room && room.game === "scommessa") submitBidScommessa(room, socket.id, bid);
-  });
-  socket.on("scommessa:play", ({ index, mode }) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.game !== "scommessa") return;
-    if (mode === "cancel") {
-      if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
-        room.pendingSpecial = null;
-        broadcastRoom(room);
-      }
-      return;
-    }
-    if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
-      const idx = room.pendingSpecial.index;
-      room.pendingSpecial = null;
-      return playCardScommessa(room, socket.id, idx, mode === "min" ? "min" : "max");
-    }
-    playCardScommessa(room, socket.id, index, mode || "max");
-  });
-  socket.on("scommessa:head", ({ choice }) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (room && room.game === "scommessa") submitHeadChoice(room, socket.id, choice);
-  });
-});
-
-server.listen(PORT, () => console.log(`Hub attivo su porta ${PORT}`));
+  const needTricks = (bot.bid ?? 0) - (bot.tricks ||
