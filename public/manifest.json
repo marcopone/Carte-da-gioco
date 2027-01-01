@@ -1,0 +1,21 @@
+{
+  "name": "31 Napoletano",
+  "short_name": "31",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071410",
+  "theme_color": "#102a22",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/carte/bg.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "/carte/bg.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
