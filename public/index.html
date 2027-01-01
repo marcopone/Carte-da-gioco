@@ -134,6 +134,11 @@
       border-color: rgba(239,68,68,0.95); background: linear-gradient(135deg, rgba(127,29,29,0.62), rgba(69,10,10,0.48));
       box-shadow: inset 0 0 0 1px rgba(239,68,68,0.22);
     }
+    .p-card.lost-life {
+      border-color: rgba(239, 68, 68, 0.98);
+      background: linear-gradient(135deg, rgba(153, 27, 27, 0.68), rgba(69, 10, 10, 0.56));
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.45), 0 0 18px rgba(239, 68, 68, 0.35);
+    }
     .mini-badge.eliminated-badge { background: rgba(185,28,28,0.38); color: #fecaca; border: 1px solid rgba(248,113,113,0.55); font-weight: 900; }
     .mini-badge.safe-badge { background: rgba(22,163,74,0.32); color: #bbf7d0; border: 1px solid rgba(74,222,128,0.55); font-weight: 800; }
     .mini-badges { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
@@ -1590,6 +1595,18 @@
     socket.on("room:state", (s) => {
       const prevState = state;
       const previousMyLives = prevState?.players?.find((p) => p.id === prevState?.yourId)?.lives;
+      const handChanged = prevState && prevState.handNumber !== s.handNumber;
+      const enteredPlaying = s.phase === "playing" && prevState?.phase !== "playing";
+      if (handChanged || enteredPlaying) {
+        document.body.classList.remove("safe-theme", "safe-pulse");
+        el("feltUomoNero").classList.remove("safe-felt");
+        if (handChanged) {
+          unDrawAnimActive = false;
+          if (unDrawAnimTimer) { clearTimeout(unDrawAnimTimer); unDrawAnimTimer = null; }
+          unHoldHandSnapshot = null; unHoldTargetCount = null; unHoldTargetName = null;
+          unStolenTargetIndex = null; unRevealedTargetSlot = null; unRevealedTargetCard = null; unDrawerPreviewCard = null;
+        }
+      }
       state = s;
       const currentMeForElimination = s.players?.find((p) => p.id === s.yourId);
       const lostLastLife = Number(previousMyLives) > 0 && currentMeForElimination && currentMeForElimination.lives <= 0;
@@ -1748,12 +1765,14 @@
           badges.push(`<span class="mini-badge">Scommessa ${p.bid ?? "-"}</span>`);
         }
         const eliminated = s.game === "uomo_nero" && !s.uomoNeroLivesMode ? false : p.lives <= 0;
+        const lostLife = ["round_over", "finished"].includes(s.phase) && ((s.lastLoserIds || []).includes(p.id) || (s.lastLostByPlayer?.[p.id] || 0) > 0);
+        if (lostLife) badges.push(`<span class="mini-badge loss">-1 vita</span>`);
         if (eliminated) badges.push(`<span class="mini-badge eliminated-badge">ELIMINATO</span>`);
         if (s.game === "uomo_nero" && p.isOut && p.lives > 0) badges.push(`<span class="mini-badge safe-badge">SALVO</span>`);
         const miniCardsHtml = (s.game === "uomo_nero" && !p.isOut && !eliminated)
           ? renderUomoNeroMiniCards(p.cardCount)
           : "";
-        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""} ${eliminated ? "eliminated" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div>${miniCardsHtml}</div>`;
+        return `<div class="p-card ${active ? "active" : ""} ${knocked ? "knocker" : ""} ${eliminated ? "eliminated" : ""} ${lostLife ? "lost-life" : ""}">${playerNameHtml(p, s.hostId)}<div class="mini-badges">${badges.join("")}</div>${miniCardsHtml}</div>`;
       }).join("");
 
       if (s.game === "uomo_nero") {
