@@ -181,11 +181,38 @@
     .solitaire-board { display: grid; grid-template-columns: repeat(10, minmax(34px, 1fr)); gap: 7px; min-width: 390px; }
     .solitaire-slot { position: relative; min-width: 0; aspect-ratio: 5 / 8; border-radius: 8px; display:flex; align-items:center; justify-content:center; }
     .solitaire-slot.empty { border: 1px dashed rgba(255,255,255,0.17); background: rgba(0,0,0,0.08); }
-    .solitaire-slot .sol-card { width:100%; height:100%; object-fit:cover; border-radius:8px; box-shadow:0 5px 12px rgba(0,0,0,.38); background:#f7f2e4; }
-    .solitaire-slot button { width:100%; height:100%; padding:0; border:0; border-radius:8px; background:transparent; }
+    .solitaire-slot .sol-card { position:relative; z-index:1; width:100%; height:100%; object-fit:cover; border-radius:8px; box-shadow:0 5px 12px rgba(0,0,0,.38); background:#f7f2e4; }
+    .solitaire-slot button { position:relative; z-index:1; width:100%; height:100%; padding:0; border:0; border-radius:8px; background:transparent; }
     .solitaire-slot .sol-card.back { cursor:pointer; }
     .solitaire-slot .sol-card.reciprocal { animation: solReciprocalGlow 1.25s ease-in-out infinite; }
     .solitaire-slot.selected .sol-card { outline:2px solid #facc15; outline-offset:2px; }
+    /* Evidenziazioni del risultato del Solitario: gli pseudo-elementi restano dietro alle carte. */
+    .solitaire-slot.misplaced::after {
+      content:""; position:absolute; inset:0; z-index:0; border-radius:8px;
+      background:rgba(239,68,68,.34); pointer-events:none;
+      animation:solWrongPulse 1.35s ease-in-out infinite;
+    }
+    .solitaire-slot.row-complete {
+      box-shadow:0 0 9px rgba(242,196,90,.72), 0 0 18px rgba(242,196,90,.42);
+      animation:solRowPulse 1.8s ease-in-out infinite;
+    }
+    .solitaire-slot.row-complete.row-start {
+      border-radius:10px 0 0 10px;
+      box-shadow:-3px 0 12px rgba(242,196,90,.75), 0 -3px 12px rgba(242,196,90,.65), 0 3px 12px rgba(242,196,90,.65);
+    }
+    .solitaire-slot.row-complete.row-end {
+      border-radius:0 10px 10px 0;
+      box-shadow:3px 0 12px rgba(242,196,90,.75), 0 -3px 12px rgba(242,196,90,.65), 0 3px 12px rgba(242,196,90,.65);
+    }
+    .solitaire-board.perfect-win {
+      border-radius:13px; padding:5px;
+      box-shadow:0 0 18px 5px rgba(242,196,90,.95), 0 0 42px 12px rgba(242,196,90,.72), inset 0 0 18px rgba(255,224,130,.48);
+      animation:solPerfectPulse 1.55s ease-in-out infinite;
+    }
+    .solitaire-board.perfect-win .solitaire-slot { box-shadow:0 0 10px rgba(242,196,90,.8); }
+    @keyframes solWrongPulse { 0%,100% { background:rgba(239,68,68,.25); } 50% { background:rgba(239,68,68,.48); } }
+    @keyframes solRowPulse { 0%,100% { filter:drop-shadow(0 0 2px rgba(242,196,90,.42)); } 50% { filter:drop-shadow(0 0 8px rgba(242,196,90,.95)); } }
+    @keyframes solPerfectPulse { 0%,100% { box-shadow:0 0 18px 5px rgba(242,196,90,.75), 0 0 34px 8px rgba(242,196,90,.5); } 50% { box-shadow:0 0 26px 8px rgba(255,220,105,1), 0 0 58px 16px rgba(242,196,90,.9); } }
     .solitaire-row-label { font-size:11px; color:var(--gold); font-weight:800; text-align:center; min-height:16px; }
     .solitaire-stock { display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
     .solitaire-stock-card { width:52px; height:82px; object-fit:cover; border-radius:8px; box-shadow:0 5px 12px rgba(0,0,0,.35); }
@@ -1680,6 +1707,13 @@
       if (!solitaire) return;
       const board = el("solitaireBoard");
       const pairIds = new Set(solitaire.pairs.flat());
+      const completedRows = new Set();
+      for (let r = 0; r < 4; r++) {
+        if (solitaire.rowSuits[r] && Array.from({length:10}, (_, c) => solitaire.slots[solSlotId(r,c)])
+          .every((card, c) => card && solIsCorrect(card, r, c))) completedRows.add(r);
+      }
+      const showFinalErrors = solitaire.phase === "finished";
+      board.classList.toggle("perfect-win", solitaire.perfectWin === true);
       board.innerHTML = "";
       const visibleColumns = 10;
       board.style.gridTemplateColumns = `repeat(${visibleColumns}, minmax(0, 1fr))`;
@@ -1688,7 +1722,15 @@
           const id = solSlotId(row,col), card = solitaire.slots[id];
           const slot = document.createElement("div");
           slot.dataset.slotId = String(id);
+          const isCorrect = card && solIsCorrect(card, row, col);
+          const rowComplete = completedRows.has(row);
           slot.className = `solitaire-slot${card ? "" : " empty"}${solitaire.selected === id ? " selected" : ""}`;
+          if (rowComplete) {
+            slot.classList.add("row-complete");
+            if (col === 0) slot.classList.add("row-start");
+            if (col === 9) slot.classList.add("row-end");
+          }
+          if (showFinalErrors && card && !isCorrect) slot.classList.add("misplaced");
           if (solitaire.phase === "chain" && solitaire.current) {
             slot.classList.add("clickable");
             slot.title = `Scegli posizione ${col + 1}, riga ${row + 1}`;
@@ -1735,14 +1777,20 @@
     }
     function solFinish() {
       if (!solitaire || solitaire.phase === "finished") return;
-      solitaire.phase = "finished";
       const score = solScore();
+      const allCardsCorrect = solitaire.slots.length === 40 && solitaire.slots.every((card, id) =>
+        card && solIsCorrect(card, Math.floor(id / 10), id % 10));
+      const perfectWin = score === 60 && allCardsCorrect &&
+        solitaire.rowSuits.every(suit => Boolean(suit));
+      solitaire.perfectWin = perfectWin;
+      solitaire.phase = "finished";
       el("solitaireFinalPanel").style.display = "none";
       el("solitaireResult").style.display = "flex";
-      el("solitaireScore").textContent = `${score}/60`;
-      el("solitaireResultText").textContent = score === 60 ? "Hai completato perfettamente il solitario!" : `Punteggio finale: ${score} punti su 60 (carte corrette e bonus righe complete).`;
-      el("solitaireStatus").textContent = score === 40 ? "Solitario completato" : "Partita terminata";
-      if (score === 40) { startFireworks(); playSound("victoryLoop", () => playTone(784,.15,"triangle",0)); }
+      el("solitaireScore").textContent = `${perfectWin ? 60 : score}/60`;
+      el("solitaireResultText").textContent = perfectWin ? "Hai completato perfettamente il solitario!" : `Punteggio finale: ${score} punti su 60 (carte corrette e bonus righe complete).`;
+      el("solitaireStatus").textContent = perfectWin ? "Solitario completato" : "Partita terminata";
+      if (perfectWin) { startFireworks(); playSound("victoryLoop", () => playTone(784,.15,"triangle",0)); }
+      else { stopFireworks(); }
       solRender();
     }
     function startSolitaire() {
