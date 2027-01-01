@@ -571,7 +571,7 @@ function scheduleBotUomoNero(room) {
   if (room.game !== "uomo_nero" || room.phase !== "playing") return;
   const cur = room.players[room.turnIndex];
   if (!cur || !cur.isBot || cur.lives <= 0 || cur.isOut) return;
-  const delay = 650 + crypto.randomInt(0, 550);
+  const delay = 1300 + crypto.randomInt(0, 950);
   room.botTimeout = setTimeout(() => {
     if (room.game !== "uomo_nero" || room.phase !== "playing") return;
     const targetIdx = nextActiveUomoNeroIndex(room, room.turnIndex);
@@ -1009,7 +1009,7 @@ function scheduleBot31(room) {
     };
     if (handScore31(cur.hand) === 31) return resolveThirtyOne31(room, [cur]);
     advanceTurn31(room);
-  }, 1700);
+  }, 2300);
 }
 
 /* ==================== LOGICA SCOMMESSA ==================== */
@@ -1334,7 +1334,7 @@ function scheduleBotScommessa(room) {
       const move = botChooseCardPlay(room, p);
       playCardScommessa(room, p.id, move.index, move.mode);
     }
-  }, 1400);
+  }, 2100);
 }
 
 function scheduleBotHeadDecisions(room) {
@@ -1811,7 +1811,7 @@ io.on("connection", (socket) => {
   });
   socket.on("scommessa:play", ({ index, mode }) => {
     const room = rooms.get(socket.data.roomCode);
-    if (!room || room.game !== "scommessa") return;
+    if (!room || room.game === "scommessa") return;
     if (mode === "cancel") {
       if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
         room.pendingSpecial = null;
