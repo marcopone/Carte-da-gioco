@@ -223,6 +223,10 @@
       position: absolute; top: 18px; right: 18px; width: 46px; height: 46px; border-radius: 999px;
       font-size: 20px; padding: 0;
     }
+    .qr-wrap { cursor: zoom-in; padding: 5px; background: #fff; border-radius: 8px; line-height: 0; }
+    .qr-wrap canvas, .qr-wrap img { display: block; width: 104px !important; height: 104px !important; image-rendering: pixelated; }
+    .qr-large { background: #fff; padding: 14px; border-radius: 14px; line-height: 0; }
+    .qr-large canvas, .qr-large img { width: min(72vw, 320px) !important; height: min(72vw, 320px) !important; display: block; image-rendering: pixelated; }
     .end-banner { font-size: 40px; font-weight: 900; padding: 18px 30px; border-radius: 22px; }
     .end-banner.win { color: #1b1200; background: var(--gold); box-shadow: 0 0 55px rgba(242,196,90,0.75); }
     .end-banner.lose { color: #fff; background: var(--danger); box-shadow: 0 0 55px rgba(224,82,82,0.65); }
@@ -246,11 +250,19 @@
   </div>
 
   <div id="endOverlay" class="overlay">
+    <button id="closeEndBtn" class="ghost close-overlay-x" title="Chiudi" aria-label="Chiudi">✕</button>
     <div id="endBanner" class="end-banner win">Hai vinto</div>
     <div class="row">
       <button id="winNewBtn">Nuova partita</button>
       <button id="winHomeBtn" class="ghost">Torna ai giochi</button>
     </div>
+  </div>
+
+  <div id="qrOverlay" class="overlay">
+    <button id="closeQrBtn" class="ghost close-overlay-x" title="Chiudi" aria-label="Chiudi">✕</button>
+    <div style="font-size:20px;font-weight:800">Scansiona il codice per unirti</div>
+    <div id="qrLarge" class="qr-large"></div>
+    <div id="qrLinkText" class="muted" style="max-width:90vw;overflow-wrap:anywhere"></div>
   </div>
 
   <div id="specialModal" class="overlay">
@@ -514,8 +526,19 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
-    const socket = io();
+    const savedRoomSession = (() => {
+      try { return JSON.parse(localStorage.getItem("cardRoomSession") || "null"); }
+      catch (_) { return null; }
+    })();
+    const socket = io({ auth: { resumeToken: savedRoomSession?.token || null } });
+    let roomResumeToken = savedRoomSession?.token || null;
+    function ensureRoomResumeToken() {
+      if (!roomResumeToken) roomResumeToken = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+      socket.auth = { ...(socket.auth || {}), resumeToken: roomResumeToken };
+      return roomResumeToken;
+    }
     const SUIT_FILE = { Denari: "d", Coppe: "c", Spade: "s", Bastoni: "b" };
     const el = (id) => document.getElementById(id);
     const FIST_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v4"></path><path d="M11 10V5a2 2 0 0 1 4 0v5"></path><path d="M15 10V7a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-2a2 2 0 0 1 4 0"></path></svg>`;
@@ -596,15 +619,13 @@
       gameOverLoop: new Audio("/suoni/game-over.mp3"),
       victoryLoop: new Audio("/suoni/vittoria.mp3")
     };
-    sounds.thirtyOneLoop.loop = true;
-    sounds.gameOverLoop.loop = true;
-    sounds.victoryLoop.loop = true;
 
     function stopLoopSound(key) {
       const a = sounds[key];
       if (!a) return;
       a.pause();
       a.currentTime = 0;
+      if (key === "thirtyOneLoop") thirtyOneMusicActive = false;
     }
 
     function stopAllEndLoops() {
@@ -626,6 +647,7 @@
       const a = sounds[name];
       if (!a) return;
       if (name === "thirtyOneLoop") thirtyOneMusicActive = true;
+      a.loop = false;
       a.currentTime = 0;
       a.play().catch(() => {});
     }
@@ -714,6 +736,7 @@
     }
 
     function clearEndVisuals() {
+      finalOverlayDismissedKey = "";
       stopAllEndLoops();
       stopFireworks();
       pendingEndOverlay = null;
@@ -723,7 +746,10 @@
       el("endOverlay").classList.remove("show", "win-overlay", "lose-overlay");
     }
 
+    let finalOverlayDismissedKey = "";
     function showFinalEndOverlay(iWon, winnerName) {
+      const key = `${state?.game}-${state?.handNumber}-${winnerName}-${iWon}`;
+      if (finalOverlayDismissedKey === key) return;
       el("endOverlay").classList.add("show");
       el("endOverlay").classList.toggle("win-overlay", iWon);
       el("endOverlay").classList.toggle("lose-overlay", !iWon);
@@ -762,20 +788,13 @@
     }
 
     function renderQrSvg(text) {
-      const size = 21, cells = [];
-      let h = 2166136261;
-      for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
-      const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
-      const finderVal = (r, c) => {
-        const br = r >= size - 7 ? r - (size - 7) : r;
-        const bc = c >= size - 7 ? c - (size - 7) : c;
-        return (br === 0 || br === 6 || bc === 0 || bc === 6 || (br >= 2 && br <= 4 && bc >= 2 && bc <= 4)) ? 1 : 0;
-      };
-      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
-        const dark = isFinder(r, c) ? finderVal(r, c) === 1 : (((h >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13 + text.charCodeAt(c % text.length))) & 1) === 1;
-        if (dark) cells.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="#111"/>`);
+      const box = el("qrBox");
+      box.innerHTML = "";
+      if (window.QRCode) {
+        new QRCode(box, { text, width: 104, height: 104, colorDark: "#111111", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+      } else {
+        box.textContent = "QR non disponibile";
       }
-      el("qrBox").innerHTML = `<svg width="76" height="76" viewBox="0 0 ${size} ${size}">${cells.join("")}</svg>`;
     }
 
     function getRulesContext() {
@@ -893,7 +912,7 @@
     el("pick31Btn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openAuth("31"); };
     el("pickScommessaBtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") openAuth("scommessa"); };
     el("backGamesBtn").onclick = () => { clearEndVisuals(); location.href = location.pathname; };
-    el("leaveLobbyBtn").onclick = () => { clearEndVisuals(); socket.emit("room:leave"); };
+    el("leaveLobbyBtn").onclick = () => { clearEndVisuals(); localStorage.removeItem("cardRoomSession"); roomResumeToken = null; socket.emit("room:leave"); };
     socket.on("room:left", () => showGamePicker());
 
     el("openCreateBtn").onclick = () => { el("createPanel").style.display = "flex"; el("joinPanel").style.display = "none"; };
@@ -903,14 +922,17 @@
 
     el("confirmCreateBtn").onclick = () => {
       clearEndVisuals();
+      localStorage.removeItem("cardRoomSession");
+      roomResumeToken = null;
+      socket.auth = { ...(socket.auth || {}), resumeToken: null };
       const ladderMode = el("ladderModeSel").value;
       socket.emit("room:create", {
-        name: el("nameInput").value, game: selectedGame, lives: el("createLives").value,
+        name: el("nameInput").value, resumeToken: ensureRoomResumeToken(), game: selectedGame, lives: el("createLives").value,
         botCount: el("createBots").value, timerEnabled: el("createTimerEnabled").checked, turnTimer: el("createTimerSec").value,
         scommessaSettings: { specialCard: el("specialCardSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) }
       });
     };
-    el("confirmJoinBtn").onclick = () => { clearEndVisuals(); socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value }); };
+    el("confirmJoinBtn").onclick = () => { clearEndVisuals(); socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value, resumeToken: ensureRoomResumeToken() }); };
 
     el("editLobbyBtn").onclick = () => {
       if (!state) return;
@@ -944,11 +966,29 @@
       socket.emit("room:transfer_host", { targetId });
     };
 
+    el("qrBox").onclick = () => {
+      if (!state) return;
+      const url = `${location.origin}?game=${state.game}&room=${state.code}`;
+      el("qrLarge").innerHTML = "";
+      if (window.QRCode) new QRCode(el("qrLarge"), { text: url, width: 320, height: 320, colorDark: "#111111", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+      el("qrLinkText").textContent = url;
+      el("qrOverlay").classList.add("show");
+    };
+    el("closeQrBtn").onclick = () => el("qrOverlay").classList.remove("show");
+    el("qrOverlay").onclick = (e) => { if (e.target === el("qrOverlay")) el("qrOverlay").classList.remove("show"); };
+
     el("shareBtn").onclick = async () => {
       const url = `${location.origin}?game=${state.game}&room=${state.code}`;
-      if (navigator.share) { try { await navigator.share({ title: el("appTitle").textContent, url }); return; } catch (_) {} }
-      navigator.clipboard?.writeText(url);
-      alert("Link copiato");
+      if (navigator.share) {
+        try { await navigator.share({ title: el("appTitle").textContent, url }); return; }
+        catch (err) { if (err?.name === "AbortError") return; }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        alert("Link copiato");
+      } catch (_) {
+        window.prompt("Copia questo link per condividere la partita:", url);
+      }
     };
 
     el("startBtn").onclick = () => { clearEndVisuals(); socket.emit("game:start"); };
@@ -994,6 +1034,12 @@
     function askEnd() { if (confirm("Terminare la partita per tutti?")) { clearEndVisuals(); socket.emit("game:end"); } }
     el("endGameBtn").onclick = askEnd;
     el("endFrom31Btn").onclick = askEnd;
+    el("closeEndBtn").onclick = () => {
+      finalOverlayDismissedKey = `${state?.game}-${state?.handNumber}-${state?.winnerName}-${state?.winnerId === state?.yourId}`;
+      stopAllEndLoops();
+      el("endOverlay").classList.remove("show");
+      stopFireworks();
+    };
     el("winHomeBtn").onclick = () => { clearEndVisuals(); location.href = location.pathname; };
     el("winNewBtn").onclick = () => {
       clearEndVisuals();
@@ -1048,6 +1094,11 @@
 
     socket.on("room:state", (s) => {
       state = s;
+      if (roomResumeToken) {
+        localStorage.setItem("cardRoomSession", JSON.stringify({
+          token: roomResumeToken, code: s.code, game: s.game, name: el("nameInput").value
+        }));
+      }
       const isHost = s.hostId === s.yourId;
       el("appTitle").textContent = s.game === "scommessa" ? "Scommessa" : "31";
       el("gamePicker").style.display = "none";
@@ -1196,7 +1247,13 @@
           lastCall31Key = callKey;
           if (!thirtyOneMusicActive) startLoopSound("thirtyOneLoop");
         }
-        el("call31Overlay").classList.toggle("show", showCall31);
+        if (showCall31) {
+          el("call31Overlay").classList.add("show");
+          el("call31Btn").style.display = s.phase === "playing" ? "inline-flex" : "none";
+          if (!thirtyOneMusicActive) startLoopSound("thirtyOneLoop");
+        } else if (!s.thirtyOneEvent) {
+          el("call31Overlay").classList.remove("show");
+        }
         el("endFrom31Btn").style.display = isHost ? "inline-flex" : "none";
 
         if (s.thirtyOneEvent && s.thirtyOneEvent.id !== lastToastId) {
@@ -1209,6 +1266,10 @@
           if (s.thirtyOneEvent.id !== lastThirtyOneSoundId) {
             lastThirtyOneSoundId = s.thirtyOneEvent.id;
             startLoopSound("thirtyOneLoop");
+            call31DismissedKey = "";
+            lastCall31Key = `event-${s.thirtyOneEvent.id}`;
+            el("call31Btn").style.display = "none";
+            el("call31Overlay").classList.add("show");
           }
         }
 
@@ -1237,8 +1298,11 @@
         el("summaryBox").innerHTML = (s.revealedHands || []).map((r) => `<div class="panel ${r.lostLife ? "loser" : ""}"><div class="row" style="justify-content:space-between">${playerNameHtml(r, s.hostId)}<strong> — ${r.score} pt — ♥ ${r.lives}</strong>${r.lostLife ? `<span class="mini-badge loss">-1 vita</span>` : ""}</div><div class="cards">${r.cards.map((c) => cardHtml(c)).join("")}</div></div>`).join("");
 
         if (isFinished) {
-          if (showCall31) pendingEndOverlay = { iWon, winnerName: s.winnerName };
-          else showFinalEndOverlay(iWon, s.winnerName);
+          if (s.thirtyOneEvent && call31DismissedKey !== `event-${s.thirtyOneEvent.id}`) {
+            pendingEndOverlay = { iWon, winnerName: s.winnerName };
+          } else {
+            showFinalEndOverlay(iWon, s.winnerName);
+          }
         }
       } else {
         el("table31").style.display = "none";
