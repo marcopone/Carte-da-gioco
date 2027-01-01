@@ -1868,7 +1868,7 @@ io.on("connection", (socket) => {
   });
   socket.on("scommessa:play", ({ index, mode }) => {
     const room = rooms.get(socket.data.roomCode);
-    if (!room || room.game === "scommessa") return;
+    if (!room || room.game !== "scommessa") return;
     if (mode === "cancel") {
       if (room.pendingSpecial && room.pendingSpecial.playerId === socket.id) {
         room.pendingSpecial = null;
