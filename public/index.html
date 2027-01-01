@@ -58,7 +58,7 @@
     .mini-badge { background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 999px; }
 
     .my-hud {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;
+      display: grid; grid-template-columns: repeat(3, minmax(90px, 1fr)); gap: 10px;
       background: linear-gradient(135deg, rgba(242,196,90,0.15), rgba(255,255,255,0.04));
       border: 1px solid rgba(242,196,90,0.35); border-radius: 18px; padding: 14px;
     }
@@ -106,6 +106,7 @@
       <strong>Scegli valore jolly</strong>
       <button id="specialMaxBtn">Massimo assoluto</button>
       <button id="specialMinBtn" class="ghost">Minimo assoluto</button>
+      <button id="specialCancelBtn" class="ghost">Annulla</button>
     </div>
   </div>
 
@@ -217,15 +218,9 @@
     <div id="gameScreen" class="stack" style="display:none">
       <div class="row">
         <span class="chip" id="hudPrimary"></span>
+        <span class="chip" id="jollyChip" style="display:none"></span>
         <span class="chip" id="timerChip" style="display:none">0 sec</span>
         <span class="chip" id="eventChip"></span>
-      </div>
-
-      <div id="myHudScommessa" class="my-hud" style="display:none">
-        <div class="stat-box"><span class="muted">Prese</span><span class="stat-val" id="myTricksVal">0</span></div>
-        <div class="stat-box"><span class="muted">Scommessa</span><span class="stat-val" id="myBidVal">-</span></div>
-        <div class="stat-box"><span class="muted">Vite</span><span class="stat-val" id="myLivesVal">0</span></div>
-        <div class="stat-box"><span class="muted">Jolly</span><span class="stat-val" id="myJollyVal" style="font-size:16px">Re di Denari</span></div>
       </div>
 
       <div id="turnBanner" class="panel" style="font-weight:700"></div>
@@ -262,7 +257,15 @@
             <button id="headNoBtn" class="ghost">Non prendo</button>
           </div>
         </div>
-        <div id="handScommessaWrap"><div class="muted">Le tue carte</div><div id="handScommessa" class="cards"></div></div>
+        <div id="handScommessaWrap">
+          <div id="myHudScommessa" class="my-hud" style="display:none;margin-bottom:10px">
+            <div class="stat-box"><span class="muted">Prese</span><span class="stat-val" id="myTricksVal">0</span></div>
+            <div class="stat-box"><span class="muted">Scommessa</span><span class="stat-val" id="myBidVal">-</span></div>
+            <div class="stat-box"><span class="muted">Vite</span><span class="stat-val" id="myLivesVal">0</span></div>
+          </div>
+          <div class="muted">Le tue carte</div>
+          <div id="handScommessa" class="cards"></div>
+        </div>
       </div>
 
       <button id="nextRoundBtn" style="display:none">Avvia nuova mano</button>
@@ -410,6 +413,7 @@
     el("headNoBtn").onclick = () => socket.emit("scommessa:head", { choice: "no" });
     el("specialMaxBtn").onclick = () => { el("specialModal").classList.remove("show"); socket.emit("scommessa:play", { mode: "max" }); };
     el("specialMinBtn").onclick = () => { el("specialModal").classList.remove("show"); socket.emit("scommessa:play", { mode: "min" }); };
+    el("specialCancelBtn").onclick = () => { el("specialModal").classList.remove("show"); socket.emit("scommessa:play", { mode: "cancel" }); };
 
     function askEnd() { if (confirm("Terminare la partita per tutti?")) socket.emit("game:end"); }
     el("endGameBtn").onclick = askEnd;
@@ -470,6 +474,10 @@
       el("timerChip").style.display = s.timerEnabled && ["playing", "bidding", "head_decision"].includes(s.phase) ? "inline-block" : "none";
       el("timerChip").textContent = `${s.turnRemaining} sec`;
 
+      const jollyLabel = s.scommessaSettings?.specialCard === "asso" ? "Jolly: Asso di Denari" : "Jolly: Re di Denari";
+      el("jollyChip").style.display = s.game === "scommessa" ? "inline-block" : "none";
+      el("jollyChip").textContent = jollyLabel;
+
       const cur = s.players[s.turnIndex];
       const isMyTurn = cur && cur.id === s.yourId;
       el("turnBanner").textContent = s.phase === "playing" && cur ? (isMyTurn ? "Tocca a te" : `Turno di ${cur.name}`) : (s.lastEvent || "");
@@ -495,7 +503,6 @@
         el("myTricksVal").textContent = me.tricks || 0;
         el("myBidVal").textContent = me.bid ?? "-";
         el("myLivesVal").textContent = me.lives;
-        el("myJollyVal").textContent = s.scommessaSettings?.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
       }
 
       el("gamePlayers").innerHTML = s.players.map((p, idx) => {
