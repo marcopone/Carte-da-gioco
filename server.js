@@ -383,6 +383,16 @@ function checkUomoNeroHandEnd(room) {
     room.uomoNeroLoserId = last ? last.id : null;
     clearRoomTimers(room);
     if (room.uomoNeroLivesMode) {
+      if (last && last.lives > 0) {
+        last.lives = Math.max(0, last.lives - 1);
+        room.lastLoserIds = [last.id];
+        room.lastLostByPlayer = { [last.id]: 1 };
+        room.uomoNeroLostLifeEvent = {
+          id: `${Date.now()}-${crypto.randomInt(1e5)}`,
+          loserId: last.id,
+          loserName: last.name
+        };
+      }
       const alive = activePlayers(room);
       if (alive.length <= 1) {
         const winner = alive[0] || null;
@@ -394,7 +404,7 @@ function checkUomoNeroHandEnd(room) {
         return true;
       }
       room.phase = "round_over";
-      room.lastEvent = last ? `${last.name} resta con l'Asso di Bastoni.` : "Fine mano.";
+      room.lastEvent = last ? `${last.name} resta con l'Asso di Bastoni e perde 1 vita.` : "Fine mano.";
       room.lastSoundCue = "round_end";
       beginRoundReady(room);
       return true;
