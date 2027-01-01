@@ -184,13 +184,20 @@
     .solitaire-slot .sol-card { position:relative; z-index:1; width:100%; height:100%; object-fit:cover; border-radius:8px; box-shadow:0 5px 12px rgba(0,0,0,.38); background:#f7f2e4; }
     .solitaire-slot button { position:relative; z-index:1; width:100%; height:100%; padding:0; border:0; border-radius:8px; background:transparent; }
     .solitaire-slot .sol-card.back { cursor:pointer; }
-    .solitaire-slot .sol-card.reciprocal { animation: solReciprocalGlow 1.25s ease-in-out infinite; }
-    .solitaire-slot.selected .sol-card { outline:2px solid #facc15; outline-offset:2px; }
-    /* Evidenziazioni del risultato del Solitario: gli pseudo-elementi restano dietro alle carte. */
-    .solitaire-slot.misplaced::after {
-      content:""; position:absolute; inset:0; z-index:0; border-radius:8px;
-      background:rgba(239,68,68,.34); pointer-events:none;
-      animation:solWrongPulse 1.35s ease-in-out infinite;
+    .solitaire-slot .sol-card.reciprocal { animation: solReciprocalGlow 1.8s ease-in-out infinite; }
+    .solitaire-slot.selected .sol-card {
+      position: relative;
+      z-index: 3;
+      outline: 4px solid rgba(250, 204, 21, 0.98);
+      outline-offset: 1px;
+      animation: solSelectedYellowPulse 1.8s ease-in-out infinite;
+    }
+    .solitaire-slot.misplaced .sol-card {
+      position: relative;
+      z-index: 2;
+      outline: 4px solid rgba(239, 68, 68, 0.95);
+      outline-offset: 1px;
+      animation: solWrongOutlinePulse 2.2s ease-in-out infinite;
     }
     .solitaire-slot.row-complete {
       box-shadow:0 0 9px rgba(242,196,90,.72), 0 0 18px rgba(242,196,90,.42);
@@ -210,15 +217,32 @@
       animation:solPerfectPulse 1.55s ease-in-out infinite;
     }
     .solitaire-board.perfect-win .solitaire-slot { box-shadow:0 0 10px rgba(242,196,90,.8); }
-    @keyframes solWrongPulse { 0%,100% { background:rgba(239,68,68,.25); } 50% { background:rgba(239,68,68,.48); } }
+    @keyframes solWrongOutlinePulse {
+      0%, 100% {
+        outline-color: rgba(239, 68, 68, 0.55);
+        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25), 0 5px 12px rgba(0, 0, 0, 0.38);
+      }
+      50% {
+        outline-color: rgba(255, 90, 90, 1);
+        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.55), 0 0 16px rgba(239, 68, 68, 0.7);
+      }
+    }
+    @keyframes solSelectedYellowPulse {
+      0%, 100% {
+        outline-color: rgba(250, 204, 21, 0.55);
+        box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25), 0 0 10px rgba(250, 204, 21, 0.35);
+      }
+      50% {
+        outline-color: rgba(254, 240, 138, 1);
+        box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.6), 0 0 20px rgba(250, 204, 21, 0.85);
+      }
+    }
     @keyframes solRowPulse { 0%,100% { filter:drop-shadow(0 0 2px rgba(242,196,90,.42)); } 50% { filter:drop-shadow(0 0 8px rgba(242,196,90,.95)); } }
     @keyframes solPerfectPulse { 0%,100% { box-shadow:0 0 18px 5px rgba(242,196,90,.75), 0 0 34px 8px rgba(242,196,90,.5); } 50% { box-shadow:0 0 26px 8px rgba(255,220,105,1), 0 0 58px 16px rgba(242,196,90,.9); } }
-    .solitaire-row-label { font-size:11px; color:var(--gold); font-weight:800; text-align:center; min-height:16px; }
     .solitaire-stock { display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
     .solitaire-stock-card { width:52px; height:82px; object-fit:cover; border-radius:8px; box-shadow:0 5px 12px rgba(0,0,0,.35); }
     .solitaire-current { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
     .solitaire-current img { width:66px; height:106px; object-fit:cover; border-radius:9px; box-shadow:0 8px 18px rgba(0,0,0,.4); }
-    .solitaire-actions { display:flex; gap:9px; flex-wrap:wrap; }
     .solitaire-score { font-size:clamp(28px,7vw,46px); font-weight:950; color:var(--gold); text-align:center; }
     .solitaire-help { line-height:1.45; }
     @keyframes solReciprocalGlow {
@@ -230,10 +254,8 @@
       .solitaire-board-wrap { margin-left:-5px; margin-right:-5px; }
     }
 
-
     .solitaire-slot.invalid { animation: solInvalid 0.72s ease-out; }
     .solitaire-slot.invalid::after { content:""; position:absolute; inset:-3px; border-radius:10px; pointer-events:none; box-shadow:0 0 0 3px rgba(239,68,68,.88), 0 0 18px rgba(239,68,68,.78); animation:solInvalidFade .72s ease-out forwards; }
-    .solitaire-slot .sol-card.reciprocal { animation: solReciprocalGlow 1.25s ease-in-out infinite; }
     .solitaire-stock-card { width:52px; height:82px; border:0; padding:0; border-radius:8px; background:transparent; cursor:pointer; transition:transform .16s ease,filter .16s ease; }
     .solitaire-stock-card:hover:not(:disabled) { transform:translateY(-4px); filter:drop-shadow(0 0 8px rgba(242,196,90,.5)); }
     .solitaire-stock-card:disabled { opacity:.3; cursor:default; }
@@ -386,6 +408,9 @@
           </div>
         </div>
       </div>
+      <div id="edit31Opts" class="stack" style="display:none">
+        <div class="field-row"><span class="muted">Senza pietà</span><input id="editNoMercy31" type="checkbox" /></div>
+      </div>
       <div class="field-row">
         <span class="muted">Bot</span>
         <div class="stepper" data-stepper-for="editBots">
@@ -475,6 +500,9 @@
               <button type="button" class="stepper-btn" data-dir="-1" aria-label="Diminuisci vite">▼</button>
             </div>
           </div>
+        </div>
+        <div id="create31Opts" class="stack" style="display:none">
+          <div class="field-row"><span class="muted">Senza pietà</span><input id="createNoMercy31" type="checkbox" /></div>
         </div>
         <div class="field-row">
           <span class="muted">Bot</span>
@@ -641,12 +669,8 @@
         <div id="solitaireResultText" class="muted" style="text-align:center"></div>
         <div class="row" style="justify-content:center">
           <button id="solitaireAgainBtn">Nuova partita</button>
-          <button id="solitaireHomeBtn" class="ghost">Torna ai giochi</button>
+          <button id="solitaireHomeBtn" class="ghost">Giochi</button>
         </div>
-      </div>
-      <div class="solitaire-actions">
-        <button id="solitaireNewBtn" class="ghost">Ricomincia</button>
-        <button id="solitaireHomeBtnTop" class="ghost">Torna ai giochi</button>
       </div>
     </div>
   </div>
@@ -943,6 +967,7 @@
       const inRoom = (currentScreen === "lobby" || currentScreen === "game") && state;
       const game = inRoom ? state.game : selectedGame;
       const lives = inRoom ? state.livesSetting : Math.max(1, Number(el("createLives").value) || (game === "scommessa" ? 2 : 3));
+      const noMercy31 = inRoom ? Boolean(state.noMercy31) : Boolean(el("createNoMercy31").checked);
       const bots = inRoom ? state.botCountSetting : Math.max(0, Number(el("createBots").value) || 0);
       const timerOn = inRoom ? Boolean(state.timerEnabled) : Boolean(el("createTimerEnabled").checked);
       const timerSec = inRoom ? state.turnTimerSetting : Math.max(5, Number(el("createTimerSec").value) || 30);
@@ -950,7 +975,7 @@
       const scommessaCfg = inRoom && state.scommessaSettings
         ? { ...state.scommessaSettings, ladderMode: rawLadder }
         : { specialCard: el("specialCardSel").value, ladderMode: rawLadder, leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) };
-      return { inRoom, game, lives, bots, timerOn, timerSec, scommessaCfg };
+      return { inRoom, game, lives, noMercy31, bots, timerOn, timerSec, scommessaCfg };
     }
 
     function ladderLabel(mode) {
@@ -960,12 +985,12 @@
     }
 
     function buildRulesSections(ctx) {
-      const { inRoom, game, lives, bots, timerOn, timerSec, scommessaCfg } = ctx;
+      const { inRoom, game, lives, noMercy31, bots, timerOn, timerSec, scommessaCfg } = ctx;
       if (game === "31") {
         return [
           { title: "Obiettivo e punteggio", items: ["Hai sempre 3 carte in mano. Il punteggio vale la somma più alta delle carte dello stesso seme.", "Valori: Asso = 11, Figure = 10, numeri 2–7 = valore nominale.", "L'ordine del primo giocatore ruota a ogni mano."] },
-          { title: "Come si svolge il turno", items: ["Pesca dal mazzo o dagli scarti, poi scarta una carta.", "Con 31 servito puoi chiamare 31.", "Bussare: ogni altro giocatore vivo fa un ultimo giro, poi chi ha il punteggio più basso perde 1 vita."] },
-          { title: inRoom ? "Configurazione di questa partita" : "Opzioni di creazione", items: [`Vite (${lives}): vite iniziali per giocatore.`, `Bot (${bots}): avversari automatici con nomi sorteggiati.`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo)."] }
+          { title: "Come si svolge il turno", items: ["Pesca dal mazzo o dagli scarti, poi scarta una carta.", "Con 31 servito puoi chiamare 31.", "Bussare: ogni altro giocatore vivo fa un ultimo giro, poi chi ha il punteggio più basso perde 1 vita (oppure tutti tranne chi ha il punteggio più alto con Senza pietà)."] },
+          { title: inRoom ? "Configurazione di questa partita" : "Opzioni di creazione", items: [`Vite (${lives}): vite iniziali per giocatore.`, noMercy31 ? "Senza pietà (attiva): a fine turno perde 1 vita chi non è sul punteggio massimo." : "Senza pietà (disattivata): regole 31 standard.", `Bot (${bots}): avversari automatici con nomi sorteggiati.`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo)."] }
         ];
       }
       const jollyTxt = scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
@@ -1058,7 +1083,6 @@
     }
 
     function showGamePicker() {
-      clearTimeout(solitaireChainTimer);
       clearEndVisuals(); state = null; currentScreen = "picker"; lastCall31Key = ""; call31DismissedKey = ""; lastAction31Seq = 0;
       el("mainShell").classList.remove("my-turn-glow");
       el("appTitle").textContent = "Giochi di carte";
@@ -1074,6 +1098,8 @@
       el("gamePicker").style.display = "none"; el("authScreen").style.display = "flex"; el("authActions").style.display = "flex";
       el("infoBtn").style.display = "inline-flex"; el("backGamesBtn").style.display = "inline-block"; el("leaveLobbyBtn").style.display = "none";
       el("createLives").value = game === "scommessa" ? 2 : 3;
+      el("createNoMercy31").checked = false;
+      el("create31Opts").style.display = game === "31" ? "flex" : "none";
       el("createBots").value = 0;
       el("createBots").setAttribute("max", game === "scommessa" ? 5 : 7);
       syncStepper(el("createLives")); syncStepper(el("createBots")); syncStepper(el("createTimerSec"));
@@ -1112,6 +1138,7 @@
       const ladderMode = el("ladderModeSel").value;
       socket.emit("room:create", {
         name: el("nameInput").value, playerId: roomPlayerId, resumeToken: roomPlayerId, game: selectedGame, lives: el("createLives").value,
+        noMercy31: selectedGame === "31" ? Boolean(el("createNoMercy31").checked) : false,
         botCount: el("createBots").value, timerEnabled: el("createTimerEnabled").checked, turnTimer: el("createTimerSec").value,
         scommessaSettings: { specialCard: el("specialCardSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) }
       });
@@ -1121,6 +1148,8 @@
     el("editLobbyBtn").onclick = () => {
       if (!state) return;
       el("editLives").value = state.livesSetting;
+      el("edit31Opts").style.display = state.game === "31" ? "flex" : "none";
+      el("editNoMercy31").checked = Boolean(state.noMercy31);
       el("editBots").value = state.botCountSetting;
       el("editBots").setAttribute("max", state.game === "scommessa" ? 5 : 7);
       el("editTimerEnabled").checked = state.timerEnabled;
@@ -1139,7 +1168,9 @@
     el("saveSettingsBtn").onclick = () => {
       const ladderMode = el("editLadderSel").value;
       socket.emit("room:settings", {
-        lives: el("editLives").value, botCount: el("editBots").value,
+        lives: el("editLives").value,
+        noMercy31: state?.game === "31" ? Boolean(el("editNoMercy31").checked) : false,
+        botCount: el("editBots").value,
         timerEnabled: el("editTimerEnabled").checked, turnTimer: el("editTimerSec").value,
         scommessaSettings: { specialCard: el("editSpecialSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("editLeaderChk").checked) }
       });
@@ -1319,6 +1350,7 @@
         el("startBtn").disabled = s.players.length < 2;
         el("startBtn").textContent = s.players.length < 2 ? "Servono almeno 2 giocatori" : "Avvia partita";
         const parts = [`${s.livesSetting} vite`, `${s.botCountSetting} bot`];
+        if (s.game === "31" && s.noMercy31) parts.push("senza pietà");
         if (s.timerEnabled) parts.push(`${s.turnTimerSetting} sec`);
         if (s.game === "scommessa" && s.scommessaSettings) {
           parts.push(s.scommessaSettings.specialCard === "asso" ? "Asso jolly" : "Re jolly");
@@ -1631,7 +1663,6 @@
       if (!validRow || col !== card.num - 1) { solPlayError(id); return; }
       if (rowSuit === null) solitaire.rowSuits[row] = card.suit;
       const displaced = solitaire.slots[id];
-      // La carta viene collocata solo dopo la scelta esplicita e valida del giocatore.
       solitaire.slots[id] = card;
       if (card.num === 10) solitaire.hasTenthColumn = true;
       solitaire.current = null;
@@ -1759,7 +1790,7 @@
       const available = solitaire.reserveUsed.filter(v => !v).length;
       el("solitaireReserveCount").textContent = `${available} disponibili`;
       el("solitaireReserve").innerHTML = solitaire.reserve.map((c,i) => {
-        const used = solitaire.reserveUsed[i], active = solitaire.current === c;
+        const used = solitaire.reserveUsed[i];
         return `<button type="button" class="solitaire-stock-card" ${used || solitaire.phase !== "choose" ? "disabled" : ""} aria-label="Scopri carta iniziale ${i+1}" onclick="solChooseInitial(${i})"><img class="sol-card back" style="width:52px;height:82px" src="${used ? solCardSrc(c) : "/carte/bg.jpg"}" alt="${used ? solCardName(c) : "Carta iniziale coperta"}"></button>`;
       }).join("");
       if (solitaire.current && solitaire.phase === "chain") {
@@ -1807,10 +1838,8 @@
       el("solitaireFinalPanel").style.display="none"; el("solitaireResult").style.display="none"; el("solitaireStatus").textContent="Scegli una delle quattro carte iniziali";
       solRender();
     }
-    el("solitaireNewBtn").onclick = startSolitaire;
     el("solitaireAgainBtn").onclick = startSolitaire;
     el("solitaireHomeBtn").onclick = () => showGamePicker();
-    el("solitaireHomeBtnTop").onclick = () => showGamePicker();
     el("solitaireFinishBtn").onclick = solFinish;
 
   </script>
