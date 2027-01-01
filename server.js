@@ -67,15 +67,16 @@ const rooms = new Map();
 function makeCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let out = "";
-  for (let i = 0; i < 5; i++) out += crypto.randomInt(0, chars.length) && chars[crypto.randomInt(0, chars.length)];
-  // Evita stringhe vuote dovute a corto-circuito
-  out = "";
   for (let i = 0; i < 5; i++) out += chars[crypto.randomInt(0, chars.length)];
   return out;
 }
 
 function maxPlayersForGame(game) {
   return game === "scommessa" ? 6 : 8;
+}
+
+function normalizeSpecialCard(val) {
+  return val === "asso" ? "asso" : "re";
 }
 
 function clearRoomTimers(room) {
@@ -117,24 +118,18 @@ function syncBotsToCapacity(room, desiredBots) {
 
 function isSpecialCard(card, specialCard) {
   if (!card || card.suit !== "Denari") return false;
-  if (specialCard === "asso") return card.num === 1;
-  if (specialCard === "re") return card.num === 10;
-  return card.num === 10; // default: 10 di denari
+  return specialCard === "asso" ? card.num === 1 : card.num === 10;
+}
+
+function cardPower(card, specialCard, mode = "max", isHeadRound = false) {
+  if (!isHeadRound && isSpecialCard(card, specialCard)) {
+    return mode === "min" ? -100 : 1000;
+  }
+  return (SUIT_RANK_SCOMMESSA[card.suit] || 0) * 20 + (card.num || 0);
 }
 
 function compareTrickPlays(a, b, specialCard, isHeadRound) {
-  if (!isHeadRound) {
-    const aSpec = isSpecialCard(a.card, specialCard) ? a.mode : null; // 'max' | 'min' | null
-    const bSpec = isSpecialCard(b.card, specialCard) ? b.mode : null;
-    if (aSpec === "max" && bSpec !== "max") return 1;
-    if (bSpec === "max" && aSpec !== "max") return -1;
-    if (aSpec === "min" && bSpec !== "min") return -1;
-    if (bSpec === "min" && aSpec !== "min") return 1;
-  }
-  const sA = SUIT_RANK_SCOMMESSA[a.card.suit] || 0;
-  const sB = SUIT_RANK_SCOMMESSA[b.card.suit] || 0;
-  if (sA !== sB) return sA - sB;
-  return (a.card.num || 0) - (b.card.num || 0);
+  return cardPower(a.card, specialCard, a.mode, isHeadRound) - cardPower(b.card, specialCard, b.mode, isHeadRound);
 }
 
 function reshuffleDiscard31(room, keepTopAsDiscard = true) {
@@ -180,7 +175,6 @@ function publicRoomState(room) {
     lastSoundCue: room.lastSoundCue,
     thirtyOneEvent: room.thirtyOneEvent,
     winnerId,
-    // 31
     knockerId: room.knockerId,
     remainingTurnsAfterKnock: room.remainingTurnsAfterKnock,
     deckCount: room.deck.length,
@@ -191,7 +185,6 @@ function publicRoomState(room) {
           score: handScore31(p.hand), lostLife: (room.lastLoserIds || []).includes(p.id), cards: p.hand
         }))
       : null,
-    // Scommessa
     scommessaSettings: room.scommessaSettings,
     cardsPerHand: room.cardsPerHand,
     isHeadRound: room.cardsPerHand === 1,
@@ -217,17 +210,17 @@ function broadcastRoom(room) {
     if (p.isBot) continue;
     const state = publicRoomState(room);
     if (room.game === "scommessa" && room.phase === "head_decision" && p.lives > 0) {
-      // Nasconde la propria carta in testa
       state.players = state.players.map((sp) => (sp.id === p.id ? { ...sp, headCard: null } : sp));
       state.yourHand = [];
     } else {
       state.yourHand = p.hand;
     }
+    const pendSpec = room.pendingSpecial && room.pendingSpecial.playerId === p.id ? room.pendingSpecial : null;
     io.to(p.id).emit("room:state", {
       ...state,
       yourId: p.id,
       drawnCard: room.pendingDraw && room.pendingDraw.playerId === p.id ? room.pendingDraw.card : null,
-      pendingSpecialCard: room.pendingSpecial && room.pendingSpecial.playerId === p.id ? room.pendingSpecial.card : null
+      pendingSpecial: pendSpec ? { index: pendSpec.index, card: pendSpec.card } : null
     });
   }
   room.lastSoundCue = null;
@@ -286,15 +279,12 @@ function handleTimeout(room) {
   }
   const current = room.players[room.turnIndex];
   if (!current || current.isBot) return;
-  if (room.phase === "bidding") {
-    submitBidScommessa(room, current.id, 0);
-  } else if (room.phase === "playing") {
+  if (room.phase === "bidding") submitBidScommessa(room, current.id, 0);
+  else if (room.phase === "playing") {
     const idx = room.pendingSpecial && room.pendingSpecial.playerId === current.id ? room.pendingSpecial.index : 0;
     room.pendingSpecial = null;
     playCardScommessa(room, current.id, idx, "max");
-  } else if (room.phase === "head_decision") {
-    submitHeadChoice(room, current.id, "no");
-  }
+  } else if (room.phase === "head_decision") submitHeadChoice(room, current.id, "no");
 }
 
 /* ==================== LOGICA 31 ==================== */
@@ -317,6 +307,7 @@ function startHand31(room) {
   room.knockerId = null;
   room.remainingTurnsAfterKnock = null;
   room.phase = "playing";
+  room.lastSoundCue = "deal";
   for (const p of room.players) p.hand = p.lives > 0 ? [room.deck.pop(), room.deck.pop(), room.deck.pop()] : [];
   if (room.deck.length === 0) reshuffleDiscard31(room, false);
   if (room.deck.length > 0) room.discard.push(room.deck.pop());
@@ -344,6 +335,7 @@ function resolveThirtyOne31(room, winners) {
   room.thirtyOneEvent = { id: `${Date.now()}-${crypto.randomInt(1e5)}`, winnerIds: winners.map((w) => w.id) };
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
   room.lastEvent = `${names} ${verb}.`;
+  room.lastSoundCue = "round_end";
   broadcastRoom(room);
 }
 
@@ -357,6 +349,7 @@ function resolveKnock31(room) {
   room.lastLoserIds = losers.map((l) => l.id);
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
   room.lastEvent = `Fine mano · Perde una vita ${losers.map((l) => l.name).join(", ")}.`;
+  room.lastSoundCue = "round_end";
   broadcastRoom(room);
 }
 
@@ -430,6 +423,7 @@ function startHandScommessa(room) {
   room.trickPlays = [];
   room.trickNumber = 0;
   room.pendingSpecial = null;
+  room.lastSoundCue = "deal";
 
   const initialN = alive.length;
   if (!room.cardsPerHand) {
@@ -438,8 +432,7 @@ function startHandScommessa(room) {
   } else if (room.scommessaSettings.ladderBounce) {
     if (room.scaleDir === -1) {
       room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : 2;
-      if (room.cardsPerHand === initialN) room.scaleDir = -1;
-      else if (room.cardsPerHand === 2 && room.prevCards === 1) room.scaleDir = 1;
+      if (room.prevCards === 1) room.scaleDir = 1;
     } else {
       room.cardsPerHand += 1;
       if (room.cardsPerHand >= initialN) {
@@ -462,11 +455,10 @@ function startHandScommessa(room) {
 
   const startIdx = room.players.findIndex((p) => p.lives > 0);
   room.turnIndex = startIdx;
-  room.dealerIndex = startIdx;
 
   if (room.cardsPerHand === 1) {
     room.phase = "head_decision";
-    room.lastEvent = `Mano ${room.handNumber} · Carta in testa: scegli Prendo o Non prendo.`;
+    room.lastEvent = `Mano ${room.handNumber} · Carta in testa`;
     broadcastRoom(room);
     startTurnTimer(room);
     scheduleBotHeadDecisions(room);
@@ -480,7 +472,7 @@ function startHandScommessa(room) {
     }
     room.bidStep = 0;
     room.turnIndex = room.players.findIndex((p) => p.id === room.bidOrder[0]);
-    room.lastEvent = `Mano ${room.handNumber} · ${room.cardsPerHand} carte: turno scommesse.`;
+    room.lastEvent = `Mano ${room.handNumber} · Scommesse`;
     broadcastRoom(room);
     startTurnTimer(room);
     scheduleBotScommessa(room);
@@ -503,8 +495,11 @@ function submitBidScommessa(room, playerId, bid) {
 
   if (isLastBidder && sumSoFar + val === room.cardsPerHand) {
     if (!p.isBot) return io.to(playerId).emit("error:msg", "Il totale non può essere uguale alle carte in mano.");
-    const fallback = val === 0 ? 1 : 0;
-    p.bid = fallback;
+    const options = [];
+    for (let n = 0; n <= room.cardsPerHand; n++) {
+      if (sumSoFar + n !== room.cardsPerHand) options.push(n);
+    }
+    p.bid = options.includes(val) ? val : (options[crypto.randomInt(0, options.length)] ?? 0);
   } else {
     p.bid = val;
   }
@@ -515,7 +510,7 @@ function submitBidScommessa(room, playerId, bid) {
     room.trickNumber = 1;
     room.trickPlays = [];
     room.turnIndex = room.players.findIndex((pl) => pl.lives > 0);
-    room.lastEvent = `Presa 1/${room.cardsPerHand}: gioca ${room.players[room.turnIndex].name}.`;
+    room.lastEvent = `Presa 1/${room.cardsPerHand}`;
     broadcastRoom(room);
     startTurnTimer(room);
     scheduleBotScommessa(room);
@@ -541,6 +536,7 @@ function playCardScommessa(room, playerId, index, mode = "max") {
 
   current.hand.splice(index, 1);
   room.trickPlays.push({ playerId, playerName: current.name, card, mode });
+  room.lastSoundCue = "draw";
 
   const aliveCount = activePlayers(room).length;
   if (room.trickPlays.length < aliveCount) {
@@ -551,7 +547,6 @@ function playCardScommessa(room, playerId, index, mode = "max") {
     return;
   }
 
-  // Determina vincitore della presa
   let winner = room.trickPlays[0];
   for (let i = 1; i < room.trickPlays.length; i++) {
     if (compareTrickPlays(room.trickPlays[i], winner, room.scommessaSettings.specialCard, false) > 0) {
@@ -563,7 +558,7 @@ function playCardScommessa(room, playerId, index, mode = "max") {
 
   clearRoomTimers(room);
   if (room.trickNumber < room.cardsPerHand) {
-    room.lastEvent = `Presa ${room.trickNumber} vinta da ${winner.playerName}.`;
+    room.lastEvent = `Presa a ${winner.playerName}`;
     broadcastRoom(room);
     room.botTimeout = setTimeout(() => {
       room.trickPlays = [];
@@ -572,13 +567,12 @@ function playCardScommessa(room, playerId, index, mode = "max") {
         ? room.players.findIndex((pl) => pl.id === winner.playerId)
         : nextAliveIndex(room, room.turnIndex);
       room.phase = "playing";
-      room.lastEvent = `Presa ${room.trickNumber}/${room.cardsPerHand}: tocca a ${room.players[room.turnIndex].name}.`;
+      room.lastEvent = `Presa ${room.trickNumber}/${room.cardsPerHand}`;
       broadcastRoom(room);
       startTurnTimer(room);
       scheduleBotScommessa(room);
-    }, 1300);
+    }, 1250);
   } else {
-    // Fine mano: penalità per scarto scommessa
     const rows = [];
     for (const p of room.players) {
       if (p.lives <= 0) continue;
@@ -588,7 +582,8 @@ function playCardScommessa(room, playerId, index, mode = "max") {
     }
     room.scommessaSummary = { mode: "ladder", rows };
     room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
-    room.lastEvent = "Mano conclusa.";
+    room.lastEvent = "Fine mano";
+    room.lastSoundCue = "round_end";
     broadcastRoom(room);
   }
 }
@@ -600,9 +595,7 @@ function submitHeadChoice(room, playerId, choice) {
   p.headChoice = choice === "yes" ? "yes" : "no";
 
   const alive = activePlayers(room);
-  if (!alive.every((pl) => pl.headChoice)) {
-    return broadcastRoom(room);
-  }
+  if (!alive.every((pl) => pl.headChoice)) return broadcastRoom(room);
 
   clearRoomTimers(room);
   let highest = alive[0];
@@ -621,8 +614,88 @@ function submitHeadChoice(room, playerId, choice) {
   }
   room.scommessaSummary = { mode: "head", rows };
   room.phase = activePlayers(room).length <= 1 ? "finished" : "round_over";
-  room.lastEvent = `Carta più alta: ${highest.name}.`;
+  room.lastEvent = `Carta più alta: ${highest.name}`;
+  room.lastSoundCue = "round_end";
   broadcastRoom(room);
+}
+
+function botEstimateBid(room, bot) {
+  const aliveCount = activePlayers(room).length;
+  const special = room.scommessaSettings.specialCard;
+  let strength = 0;
+  for (const c of bot.hand) {
+    if (isSpecialCard(c, special)) strength += 1.25;
+    else if (c.suit === "Denari" && c.num >= 7) strength += 1.05;
+    else if (c.suit === "Coppe" && c.num >= 8) strength += 0.85;
+    else if (c.num >= 9) strength += 0.7;
+    else if (c.num >= 7) strength += 0.45;
+    else strength += 0.12;
+  }
+  let raw = Math.round(strength * (aliveCount <= 3 ? 0.9 : 0.78));
+  raw = Math.max(0, Math.min(room.cardsPerHand, raw));
+
+  const isLast = room.bidStep === room.bidOrder.length - 1;
+  if (isLast) {
+    const sumSoFar = room.bidOrder.slice(0, -1).reduce((acc, id) => {
+      const pl = room.players.find((x) => x.id === id);
+      return acc + (pl && pl.bid != null ? pl.bid : 0);
+    }, 0);
+    if (sumSoFar + raw === room.cardsPerHand) {
+      raw = raw > 0 ? raw - 1 : 1;
+    }
+  }
+  return Math.max(0, Math.min(room.cardsPerHand, raw));
+}
+
+function botChooseCardPlay(room, bot) {
+  const special = room.scommessaSettings.specialCard;
+  const needTricks = (bot.bid ?? 0) - (bot.tricks || 0);
+  const remainingTricks = bot.hand.length;
+
+  let currentBestPower = -Infinity;
+  for (const tp of room.trickPlays || []) {
+    currentBestPower = Math.max(currentBestPower, cardPower(tp.card, special, tp.mode, false));
+  }
+
+  let chosenIdx = 0;
+  let chosenMode = "max";
+
+  if (needTricks <= 0) {
+    // Deve evitare di prendere: gioca la carta più debole (o jolly in modalità min)
+    let bestScore = Infinity;
+    bot.hand.forEach((c, idx) => {
+      const isSpec = isSpecialCard(c, special);
+      const mode = isSpec ? "min" : "max";
+      const pwr = cardPower(c, special, mode, false);
+      if (pwr < bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = mode; }
+    });
+  } else if (needTricks >= remainingTricks) {
+    // Deve prendere quasi tutto: gioca la più forte
+    let bestScore = -Infinity;
+    bot.hand.forEach((c, idx) => {
+      const pwr = cardPower(c, special, "max", false);
+      if (pwr > bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = "max"; }
+    });
+  } else {
+    // Cerca di vincere solo se serve, altrimenti risparmia le carte alte
+    const winners = bot.hand
+      .map((c, idx) => ({ c, idx, pwr: cardPower(c, special, "max", false) }))
+      .filter((x) => x.pwr > currentBestPower)
+      .sort((a, b) => a.pwr - b.pwr);
+    if (winners.length > 0) {
+      chosenIdx = winners[0].idx;
+      chosenMode = "max";
+    } else {
+      let bestScore = Infinity;
+      bot.hand.forEach((c, idx) => {
+        const isSpec = isSpecialCard(c, special);
+        const mode = isSpec ? "min" : "max";
+        const pwr = cardPower(c, special, mode, false);
+        if (pwr < bestScore) { bestScore = pwr; chosenIdx = idx; chosenMode = mode; }
+      });
+    }
+  }
+  return { index: chosenIdx, mode: chosenMode };
 }
 
 function scheduleBotScommessa(room) {
@@ -632,27 +705,25 @@ function scheduleBotScommessa(room) {
 
   room.botTimeout = setTimeout(() => {
     if (room.phase === "bidding") {
-      const est = Math.min(room.cardsPerHand, p.hand.filter((c) => c.num >= 7 || c.suit === "Denari").length);
-      submitBidScommessa(room, p.id, est);
+      submitBidScommessa(room, p.id, botEstimateBid(room, p));
     } else if (room.phase === "playing") {
-      const card = p.hand[0];
-      const mode = card && card.num >= 7 ? "max" : "min";
-      playCardScommessa(room, p.id, 0, mode);
+      const move = botChooseCardPlay(room, p);
+      playCardScommessa(room, p.id, move.index, move.mode);
     }
   }, 750);
 }
 
 function scheduleBotHeadDecisions(room) {
   if (room.phase !== "head_decision") return;
+  const special = room.scommessaSettings.specialCard;
   for (const p of room.players) {
     if (!p.isBot || p.lives <= 0 || p.headChoice) continue;
     const others = activePlayers(room).filter((o) => o.id !== p.id);
-    const maxOther = others.reduce((best, o) =>
-      compareTrickPlays({ card: o.hand[0] }, { card: best.card }, room.scommessaSettings.specialCard, true) > 0
-        ? { card: o.hand[0] } : best,
-      { card: { suit: "Bastoni", num: 0 } }
+    const maxOtherPower = others.reduce(
+      (m, o) => Math.max(m, cardPower(o.hand[0], special, "max", true)),
+      -Infinity
     );
-    const choice = (maxOther.card.num || 0) <= 5 ? "yes" : "no";
+    const choice = maxOtherPower < 68 ? "yes" : "no";
     submitHeadChoice(room, p.id, choice);
   }
 }
@@ -686,7 +757,7 @@ io.on("connection", (socket) => {
       trickPlays: [],
       trickNumber: 0,
       scommessaSettings: {
-        specialCard: ["dieci", "asso", "re"].includes(scommessaSettings.specialCard) ? scommessaSettings.specialCard : "dieci",
+        specialCard: normalizeSpecialCard(scommessaSettings.specialCard),
         ladderBounce: Boolean(scommessaSettings.ladderBounce),
         leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick)
       },
@@ -738,7 +809,7 @@ io.on("connection", (socket) => {
     room.turnTimerSetting = Math.max(5, Math.min(180, Number(turnTimer) || 30));
     if (scommessaSettings && room.game === "scommessa") {
       room.scommessaSettings = {
-        specialCard: ["dieci", "asso", "re"].includes(scommessaSettings.specialCard) ? scommessaSettings.specialCard : "dieci",
+        specialCard: normalizeSpecialCard(scommessaSettings.specialCard),
         ladderBounce: Boolean(scommessaSettings.ladderBounce),
         leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick)
       };
@@ -781,7 +852,6 @@ io.on("connection", (socket) => {
     broadcastRoom(room);
   });
 
-  // Eventi 31
   socket.on("turn:knock", () => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.game !== "31" || room.phase !== "playing" || room.pendingDraw) return;
@@ -824,7 +894,6 @@ io.on("connection", (socket) => {
     if (cur && cur.id === socket.id && handScore31(cur.hand) === 31) resolveThirtyOne31(room, [cur]);
   });
 
-  // Eventi Scommessa
   socket.on("scommessa:bid", ({ bid }) => {
     const room = rooms.get(socket.data.roomCode);
     if (room && room.game === "scommessa") submitBidScommessa(room, socket.id, bid);
