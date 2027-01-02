@@ -147,6 +147,8 @@
       }), 1100);
     }
   }
+  const call = document.createElement("div"); call.id = "turnCall"; call.textContent = "Tocca a te"; document.body.append(call);
+  let lastTurn = "";
   function sync(s) {
     mount(s.game);
     const n = s.players.length, me = Math.max(0, s.players.findIndex((p) => p.id === s.yourId));
@@ -196,6 +198,13 @@
     });
     live.forEach((m, key) => { if (!seen.has(key) && !m.userData.die) { scene.remove(m); live.delete(key); } });
     events(s);
+    const turn = s.phase === "head_decision" ? !s.players[me]?.headChoice && s.players[me]?.lives > 0
+      : ["playing", "bidding"].includes(s.phase) && s.players[s.turnIndex]?.id === s.yourId;
+    document.body.classList.toggle("myturn", Boolean(turn));
+    const turnId = turn ? `${s.code}-${s.handNumber}-${s.phase}-${s.trickNumber}-${s.turnCountInHand}-${s.turnIndex}` : "";
+    if (turnId && turnId !== lastTurn) { call.classList.remove("go"); void call.offsetWidth; call.classList.add("go"); }
+    if (!turn) call.classList.remove("go");
+    lastTurn = turnId;
     const is31 = s.game === "31", over = is31 && Boolean(s.revealedHands);
     document.body.classList.toggle("g31", is31);
     handsBtn.style.display = over ? "" : "none";
@@ -207,10 +216,6 @@
       const t = seats[ti].clone().multiplyScalar(0.7), dir = t.clone().setY(0).normalize();
       look = t; goal = t.clone().addScaledVector(dir, -2.2).setY(5);
     }
-    for (const [id, at] of [["deck31Wrap", deckAt], ["discard31Wrap", discardAt]]) {
-      const v = at.clone().project(cam), el = $(id);
-      el.style.left = (v.x + 1) * 50 + "%"; el.style.top = (1 - v.y) * 50 + "%";
-    }
   }
   function loop() {
     requestAnimationFrame(loop);
@@ -218,10 +223,15 @@
     const on = Boolean(s && ["31", "scommessa", "uomo_nero"].includes(s.game) && $("gameScreen").style.display !== "none");
     stage.style.display = on ? "block" : "none";
     document.body.classList.toggle("t3d", on);
-    if (!on) { last = null; return; }
+    if (!on) { last = null; lastTurn = ""; call.classList.remove("go"); document.body.classList.remove("myturn"); return; }
     const key = stage.clientWidth + "x" + stage.clientHeight;
     if (s !== last || key !== sizeKey) { last = s; sizeKey = key; sync(s); }
     cam.position.lerp(goal, 0.07); aim.lerp(look, 0.07); cam.lookAt(aim); cam.updateMatrixWorld();
+    // Le zone toccabili seguono la visuale a ogni fotogramma, anche mentre si muove.
+    for (const [id, at] of [["deck31Wrap", deckAt], ["discard31Wrap", discardAt]]) {
+      const v = at.clone().project(cam), box = $(id);
+      box.style.left = (v.x + 1) * 50 + "%"; box.style.top = (1 - v.y) * 50 + "%";
+    }
     for (const [tag, at] of tags) {
       const v = at.clone().project(cam);
       const y = (1 - v.y) * 50, m = y < 30 ? 27 : 9;
