@@ -152,6 +152,13 @@
   const aim = V0(0, -0.2, 0.2);
   function V0(x, y, z) { return new T.Vector3(x, y, z); }
   const beep = () => { if (typeof playSound === "function") playSound("draw31", () => {}); };
+  let zoomAfter = 0, revealAt = 0;
+  const shown = () => revealAt > 0 && performance.now() >= revealAt;
+  function frame(m, color) {
+    let f = m.userData.frame;
+    if (!f) { if (color == null) return; f = m.userData.frame = new T.Mesh(new T.BoxGeometry(1.06, 0.02, 1.56), new T.MeshBasicMaterial()); f.position.y = -0.012; m.add(f); }
+    f.visible = color != null; if (color != null) f.material.color.setHex(color);
+  }
   function events(s) {
     const me = s.yourId, seatAt = (id) => id === me ? V(0, 0.6, rz - 0.2) : seats[s.players.findIndex((p) => p.id === id)];
     const a = s.lastAction31;
@@ -187,7 +194,13 @@
       const from = d.targetId, to = d.drawerId;
       let m = from === me ? card(d.card, domPose(handRect())) : fan(from).splice(d.targetIndex, 1)[0];
       m = m || card(null, deckPose());
-      if (to === me) {
+      if (from === me) {
+        frame(m, 0xef4444); fan(to).push(m); busy.add(to); beep();
+        zoomAfter = performance.now() + 3000; setTimeout(() => { last = null; }, 3050);
+        const b = stage.getBoundingClientRect();
+        move(m, domPose({ left: b.left + b.width / 2 - 45, top: b.top + b.height * 0.28, width: 90, height: 141 }),
+          () => setTimeout(() => move(m, layout[to].pose(fan(to).length - 1, fan(to).length), () => { frame(m, null); setFace(m, null); busy.delete(to); last = null; }, 0.018), 800), 0.025);
+      } else if (to === me) {
         setFace(m, d.card); m.quaternion.multiply(Q(0, 0, Math.PI));
         const b = stage.getBoundingClientRect(), slot = document.querySelectorAll("#unHandCards .card-img")[d.destIndex];
         if (slot) slot.style.visibility = "hidden";
@@ -232,6 +245,10 @@
       disc = null; discBusy = false; stackM = []; drawnFor = null;
       seen31 = s.lastAction31?.seq; seenUn = s.uomoNeroLastDraw?.seq; seenTrick = s.trickSeq;
     }
+    const headDone = s.game === "scommessa" && s.scommessaSummary?.mode === "head";
+    if (!headDone) revealAt = 0;
+    else if (!revealAt) { revealAt = performance.now() + 1500; setTimeout(() => { last = null; }, 1550); }
+    document.body.classList.toggle("revealed", headDone);
     layout = {};
     const grid = $("gamePlayers").children, colors = [0x1f4e8c, 0x8c2f39, 0x6b4c9a, 0x2f7d4f, 0xa86a1d, 0x2b6f77, 0x7a3b69, 0x50607a];
     labels.innerHTML = "";
@@ -245,6 +262,12 @@
       if (card && rank >= 0) card.insertAdjacentHTML("beforeend", p.id === s.uomoNeroLoserId ? `<div class="score lost">Asso</div>` : `<div class="score">${rank + 1}°</div>`);
       const result = s.game === "31" && s.revealedHands?.find((r) => r.id === p.id);
       if (card && result) card.insertAdjacentHTML("beforeend", `<div class="score ${result.lostLife ? "lost" : ""}">${Number(result.score)} pt</div>`);
+      if (card && s.game === "scommessa" && s.cardsPerHand === 1 && !p.eliminated) {
+        const row = shown() && s.scommessaSummary?.rows.find((r) => r.id === p.id);
+        card.classList.add("bet");
+        card.innerHTML = `<div class="who"></div>${row ? `<div class="say ${row.lost ? "over" : "ok"}">${["no", false].includes(row.choice) ? "Non prendo" : "Prendo"}</div>` : ""}<div class="hp">♥ ${p.lives}</div>`;
+        card.querySelector(".who").textContent = p.name;
+      }
       if (card && s.game === "scommessa" && s.cardsPerHand > 1 && !p.eliminated) {
         const done = p.tricks || 0, state3 = p.bid == null ? "" : done > p.bid ? "over" : done === p.bid ? "ok" : "";
         card.classList.add("bet");
@@ -254,20 +277,34 @@
       if (mine) tag.className = "me"; else tags.push([tag, V(seat.x, 1.9, seat.z)]);
       const open = s.revealedHands?.find((r) => r.id === p.id);
       const head = s.game === "scommessa" && s.cardsPerHand === 1 && p.lives > 0;
-      const cards = head ? [p.headCard || null] : open ? open.cards : mine ? [] : Array(p.cardCount).fill(null);
+      const cards = head ? [p.id === s.yourId && s.phase === "head_decision" ? null : p.headCard || null] : open ? open.cards : mine ? [] : Array(p.cardCount).fill(null);
       const spread = s.game === "uomo_nero" && s.uomoNeroSubPhase === "draw" && s.players[s.turnIndex]?.id === s.yourId && s.uomoNeroTargetId === p.id;
       layout[p.id] = { cards, pose: (k, n) => {
-        if (spread) {
-          const b = stage.getBoundingClientRect(), cols = Math.min(n, 8), rows = Math.ceil(n / cols), row = Math.floor(k / cols);
-          const w = Math.min(64, (b.width * 0.74) / cols, (b.height * 0.56) / rows / 1.57), inRow = row === rows - 1 ? n - row * cols : cols;
-          return domPose({ left: b.left + b.width / 2 + (k % cols - (inRow - 1) / 2) * (w + 12) - w / 2, top: b.top + b.height * 0.45 + (row - (rows - 1) / 2) * (w * 1.57 + 10) - w * 0.78, width: w, height: w * 1.57 });
+        if (spread && performance.now() >= zoomAfter) {
+          const cols = Math.min(n, Math.ceil(Math.sqrt(n * 2.5))), rows = Math.ceil(n / cols), row = Math.floor(k / cols);
+          const along = (k % cols - ((row === rows - 1 ? n - row * cols : cols) - 1) / 2) * 0.95, depth = (row - (rows - 1) / 2) * 1.42;
+          return pose(V(cx * (rx - 1.6 + depth) - cz * along, 0.3, cz * (rz - 1.3 + depth) + cx * along), Q(0, Math.atan2(cx, cz), 0), 0.95);
         }
-        const off = (k - (n - 1) / 2) * (open ? 0.6 : spread ? Math.min(0.62, 5 / n) : Math.min(0.3, 1.6 / n));
-        const inR = spread ? 1.2 : 0.55;
-        return pose(V(cx * (rx - inR) - cz * off, (spread ? 0.35 : 0.05) + k * 0.012, cz * (rz - inR * 0.8) + cx * off), Q(0, open || head ? 0 : Math.atan2(cx, cz), 0), spread ? 0.95 : 0.6);
+        const off = (k - (n - 1) / 2) * (open ? 0.6 : Math.min(0.3, 1.6 / n));
+        const inR = head ? 1.1 : 0.55;
+        return pose(V(cx * (rx - inR) - cz * off, 0.05 + k * 0.012, cz * (rz - inR * 0.8) + cx * off), Q(0, open || head ? 0 : Math.atan2(cx, cz), 0), head ? 1.15 : 0.6);
       } };
     });
     events(s);
+    const is31 = s.game === "31", over = Boolean(is31 ? s.revealedHands : s.game === "scommessa" && s.scommessaSummary);
+    document.body.classList.toggle("g31", is31);
+    document.body.classList.toggle("gsc", s.game === "scommessa");
+    document.body.classList.toggle("gun", s.game === "uomo_nero");
+    handsBtn.style.display = over ? "" : "none";
+    if (!over) document.body.classList.remove("show-hands");
+    handsBtn.textContent = document.body.classList.contains("show-hands") ? "Chiudi" : is31 ? "Vedi mani" : "Vedi resoconto";
+    const turn = s.phase === "head_decision" ? !s.players[me]?.headChoice && s.players[me]?.lives > 0
+      : ["playing", "bidding"].includes(s.phase) && s.players[s.turnIndex]?.id === s.yourId;
+    document.body.classList.toggle("myturn", Boolean(turn));
+    const turnId = turn ? `${s.code}-${s.handNumber}-${s.phase}-${s.trickNumber}-${s.turnCountInHand}-${s.turnIndex}` : "";
+    if (turnId && turnId !== lastTurn) { call.classList.remove("go"); void call.offsetWidth; call.classList.add("go"); }
+    if (!turn) call.classList.remove("go");
+    lastTurn = turnId;
     if (drawnFor && !busy.size && s.players[s.turnIndex]?.id !== drawnFor) drawnFor = null;
     for (const [id, f] of fans) if (!layout[id]) { f.forEach(drop); fans.delete(id); }
     for (const p of s.players) {
@@ -277,8 +314,14 @@
       while (f.length > n) drop(f.pop());
       while (f.length < n) f.push(card(cards[f.length], deckPose()));
       f.forEach((m, k) => {
-        if (k < cards.length && m.userData.face !== url(cards[k])) setFace(m, cards[k]);
-        const to = at(k, n);
+        const to = at(k, n), turnUp = k < cards.length && m.userData.face !== url(cards[k]);
+        if (turnUp) {
+          const hidden = m.userData.face === url(null);
+          setFace(m, cards[k]);
+          if (hidden && s.game === "scommessa" && s.cardsPerHand === 1) { m.quaternion.multiply(Q(0, 0, Math.PI)); move(m, to, undefined, 0.016); return; }
+        }
+        const row = s.game === "scommessa" && shown() && s.scommessaSummary.rows.find((r) => r.id === p.id);
+        frame(m, row ? (row.lost ? 0xef4444 : 0x22c55e) : null);
         if (m.position.distanceTo(to.p) > 0.02 || Math.abs(m.scale.x - to.s) > 0.02) move(m, to);
       });
     }
@@ -292,7 +335,12 @@
     }
     const ti = s.players.findIndex((p) => p.id === s.uomoNeroTargetId);
     const drawing = s.game === "uomo_nero" && s.phase === "playing" && s.uomoNeroSubPhase === "draw" && s.players[s.turnIndex]?.id === s.yourId && seats[ti];
-    stage.classList.toggle("drawing", Boolean(drawing));
+    const zoom = Boolean(drawing) && performance.now() >= zoomAfter;
+    stage.classList.toggle("drawing", zoom);
+    if (zoom) {
+      const a = Math.PI / 2 + ((ti - me) * 2 * Math.PI) / n, t = V(Math.cos(a) * (rx - 1.6), 0, Math.sin(a) * (rz - 1.3));
+      look = t; goal = t.clone().addScaledVector(t.clone().normalize(), -2.4).setY(6);
+    }
   }
   const jolly = document.createElement("div"); jolly.id = "jolly3d"; jolly.style.display = "none"; stage.append(jolly);
   function loop() {
@@ -348,5 +396,13 @@
     try { await document.documentElement.requestFullscreen(); await screen.orientation.lock("landscape"); }
     catch (e) { document.querySelector("#rot p").textContent = "Attiva la rotazione automatica e gira il telefono."; }
   };
+  // Il suono della vita persa aspetta che la carta si sia girata.
+  if (typeof playSound === "function") {
+    const play = playSound;
+    playSound = (name, fallback) => {
+      const wait = name === "lifeLost" && state?.game === "scommessa" && state.cardsPerHand === 1;
+      if (wait) setTimeout(() => play(name, fallback), 1500); else play(name, fallback);
+    };
+  }
   loop();
 })();
