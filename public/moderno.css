@@ -91,22 +91,14 @@ body.t3d.gun #summaryBox:not(:has(#unNewGameBtn)){display:none}
 #stage3d.drawing .labels{opacity:.15}
 #jolly3d{position:absolute;z-index:4;transform:translate(-50%,-50%);padding:3px 10px;border-radius:999px;font:900 13px system-ui;color:#fff;background:#15803d;box-shadow:0 3px 10px #000;pointer-events:none;white-space:nowrap}
 #jolly3d.min{background:#b91c1c}
-.sol-fly{position:fixed;z-index:3000;pointer-events:none;border-radius:5px;box-shadow:0 12px 20px rgba(0,0,0,.6)}
-body.sol{--h:min(13.5dvh,13vw);--w:calc(var(--h) * .63);overflow:hidden;padding:0;margin:0}
-body.sol #mainShell{position:fixed;inset:0;max-width:none;margin:0;padding:2px;border:0;border-radius:0;overflow:hidden}
-body.sol .topbar{position:absolute;right:4px;top:2px;zoom:.55;z-index:5}
-body.sol #appTitle,body.sol #solitaireCurrentWrap,body.sol #solitaireScreen .field-row strong,body.sol #solitaireReserveCount,body.sol #fsBtn{display:none!important}
-body.sol #solitaireScreen{gap:2px;align-items:center}
-body.sol #solitaireScreen .chip{font-size:10px;padding:1px 8px}
-body.sol #solitaireScreen .panel:not(#solitaireFinalPanel):not(#solitaireResult){padding:1px;margin:0;border:0;background:none}
-body.sol #solitaireReserve{display:flex;justify-content:center;gap:14px;width:max-content;margin:0 auto;padding:3px 14px;border:2px dashed #e3bd6a;border-radius:12px;background:#0f6b49}
-body.sol #solitaireReserve>*{width:var(--w);height:var(--h);min-height:0;padding:0;margin:0;border:1px dashed rgba(255,240,189,.7);border-radius:5px;background:none;opacity:1;filter:none}
-body.sol #solitaireReserve img,body.sol .sol-card{width:100%;height:100%;object-fit:fill;filter:none;opacity:1;border-radius:4px}
-body.sol #solitaireReserve .empty img{visibility:hidden}
-body.sol #solitaireReserve .active{box-shadow:0 0 14px 4px #ffd76a}
-body.sol .solitaire-board-wrap{overflow:visible;margin:0 auto;padding:6px;width:max-content;perspective:1100px;border:8px solid #4a1f14;outline:2px solid #e3bd6a;border-radius:18px;background:radial-gradient(#1f8a63,#0b4a35);box-shadow:0 14px 26px #000}
-body.sol .solitaire-board{display:grid;grid-template-columns:repeat(10,var(--w));grid-auto-rows:var(--h);gap:3px;width:max-content;min-width:0;margin:0;padding:0;transform:rotateX(10deg)}
-body.sol .solitaire-board>*{width:var(--w);height:var(--h);min-width:0;min-height:0}
-body.sol .solitaire-board button{padding:0;width:100%;height:100%}
-body.sol #solitaireFinalPanel,body.sol #solitaireResult{position:fixed;right:6px;bottom:6px;width:150px;z-index:20;font-size:11px;background:rgba(6,20,17,.95)}
+*{-webkit-tap-highlight-color:transparent}
+body.revealed #headBar,body.revealed #turnBanner{display:none!important}
+.bet .say{font-size:24px;font-weight:900}.bet .say.ok{color:#5ee59a}.bet .say.over{color:#ff6b6b}
+#sol3d{position:fixed;left:0;top:0;z-index:40;display:none}
+body.sol{overflow:hidden}
+body.sol #solitaireStatus,body.sol #solitaireMoves{position:fixed;z-index:41;top:4px;font-size:11px;padding:3px 10px}
+body.sol #solitaireStatus{left:6px;max-width:42%}body.sol #solitaireMoves{left:50%}
+body.sol .topbar{position:fixed;right:6px;top:2px;z-index:41;zoom:.6;margin:0}
+body.sol #appTitle,body.sol #fsBtn{display:none}
+body.sol #solitaireFinalPanel,body.sol #solitaireResult{position:fixed;z-index:42;right:6px;bottom:6px;width:160px;font-size:11px;background:rgba(6,20,17,.95)}
 body.sol #solitaireResult{right:50%;bottom:50%;transform:translate(50%,50%);width:260px}
