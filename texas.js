@@ -86,7 +86,7 @@ function startHand(r) {
     const s = seated(r).length === 2 ? r.dealer : nextIndex(r, r.dealer, inGame);
     const b = nextIndex(r, s, inGame);
     pay(r, r.players[s], r.sb); pay(r, r.players[b], r.sb * 2);
-    r.players[s].said = "Small Blind"; r.players[b].said = "Big Blind";
+    r.players[s].said = "Piccolo buio"; r.players[b].said = "Grande buio";
     r.current = r.sb * 2; first = b;
   }
   advance(r, first);
@@ -116,7 +116,7 @@ function act(r, i, type, amount = 0) {
   const p = r.players[i];
   if (r.turn !== i || r.result) return false;
   const toCall = r.current - p.bet;
-  if (type === "fold") { p.folded = true; p.said = "Fold"; }
+  if (type === "fold") { p.folded = true; p.said = "Lascia"; }
   else if (type === "check") { if (toCall > 0) return false; p.said = "Check"; }
   else {
     let x = type === "allin" ? p.stack : type === "call" ? Math.min(toCall, p.stack) : Math.floor(Number(amount));
@@ -129,7 +129,7 @@ function act(r, i, type, amount = 0) {
       if (raise >= r.minRaise) { r.minRaise = raise; r.players.forEach((o) => (o.acted = false)); }
     }
     pay(r, p, x);
-    p.said = p.allIn ? "ALL IN" : raise > 0 ? (r.current ? "Raise" : "Bet") : "Call";
+    p.said = p.allIn ? "ALL IN" : raise > 0 ? (r.current ? `Rilancia ${p.bet + x}` : `Punta ${x}`) : `Vedo ${x}`;
     r.current = Math.max(r.current, p.bet);
   }
   p.acted = true;
@@ -205,7 +205,7 @@ function attach(io) {
   function view(r, id) {
     const show = r.result?.showdown;
     return {
-      code: r.code, you: id, host: r.host, started: r.started, hand: r.hand, street: r.street, board: r.board, burned: r.burned,
+      code: r.code, you: id, left: r.deadline ? r.deadline - Date.now() : 0, host: r.host, started: r.started, hand: r.hand, street: r.street, board: r.board, burned: r.burned,
       dealer: r.dealer, turn: r.turn, current: r.current, minRaise: r.minRaise, sb: r.sb, pct: r.pct, target: r.target, winner: r.winner, result: r.result,
       players: r.players.map((p) => ({ id: p.id, name: p.name, stack: p.stack, bet: p.bet, total: p.total, folded: p.folded, allIn: p.allIn, acted: p.acted, out: p.out, said: p.said, cards: p.hole?.length || 0,
         hole: p.id === id || (show && !p.folded) ? p.hole : null }))
@@ -214,12 +214,15 @@ function attach(io) {
   const send = (r) => r.players.forEach((p) => !p.bot && io.to(p.id).emit("tx:state", view(r, p.id)));
   function loop(r) {
     clearTimeout(r.timer);
+    r.deadline = 0;
+    if (r.started && !r.winner && !r.result && !r.pending && r.timerSec && !r.players[r.turn].bot) r.deadline = Date.now() + r.timerSec * 1000;
     send(r);
     if (!r.started || r.winner) return;
     const later = (ms, fn) => (r.timer = setTimeout(() => { fn(); loop(r); }, ms));
-    if (r.result) later(12000, () => startHand(r));
+    if (r.result) later(r.players.some((p) => !p.bot && p.stack > 0) ? 12000 : 4000, () => startHand(r));
     else if (r.pending) later(1700, () => dealStreet(r));
-    else if (r.players[r.turn].bot) later(1200, () => {
+    else if (r.deadline) later(r.timerSec * 1000, () => act(r, r.turn, r.current > r.players[r.turn].bet ? "fold" : "check"));
+    else if (r.players[r.turn].bot) later(2300, () => {
       const [type, x] = botDecision(r, r.turn);
       if (!act(r, r.turn, type, x)) act(r, r.turn, r.current > r.players[r.turn].bet ? "call" : "check");
     });
@@ -243,7 +246,7 @@ function attach(io) {
       let code;
       do code = Math.random().toString(36).slice(2, 6).toUpperCase(); while (rooms.has(code));
       const bots = int(o.bots, 0, 7, 0);
-      const r = { code, host: socket.id, chips: int(o.chips, 1, 100000, 100), pct: o.lastMan ? 100 : int(o.pct, 5, 100, 90), sb: o.blinds ? int(o.sb, 1, 50000, 1) : 0, hand: 0, board: [], burned: 0, dealer: -1, turn: -1, started: false, result: null, winner: null,
+      const r = { code, timerSec: o.timer ? int(o.sec, 5, 180, 30) : 0, host: socket.id, chips: int(o.chips, 1, 100000, 100), pct: o.lastMan ? 100 : int(o.pct, 5, 100, 90), sb: o.blinds ? int(o.sb, 1, 50000, 1) : 0, hand: 0, board: [], burned: 0, dealer: -1, turn: -1, started: false, result: null, winner: null,
         players: [player(socket.id, String(o.name || "Giocatore").slice(0, 16), false), ...BOT_NAMES.slice(0, bots).map((n, i) => player("bot" + i, n, true))] };
       rooms.set(code, r); socket.data.tx = code; send(r);
     });
