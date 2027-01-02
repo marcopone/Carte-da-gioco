@@ -229,6 +229,8 @@
       }, 1100);
     }
   }
+  const call = document.createElement("div"); call.id = "turnCall"; call.textContent = "Tocca a te"; document.body.append(call);
+  let lastTurn = "";
   function sync(s) {
     mount(s.game);
     const n = s.players.length, me = Math.max(0, s.players.findIndex((p) => p.id === s.yourId));
