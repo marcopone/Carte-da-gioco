@@ -5,7 +5,7 @@
   "display": "standalone",
   "background_color": "#071410",
   "theme_color": "#102a22",
-  "orientation": "any",
+  "orientation": "landscape",
   "icons": [
     {
       "src": "/icona-app.png",
