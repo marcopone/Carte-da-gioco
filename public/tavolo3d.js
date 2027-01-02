@@ -107,6 +107,14 @@
       if (i % 3 === 0) mesh(new T.TorusGeometry(0.075, 0.012, 8, 24), gold, g, side * 0.1, 1.5, 0.31);
     }
     mesh(new T.TorusGeometry(0.08, 0.018, 8, 16, Math.PI), mat(0x7a2e2e), g, 0, 1.36, 0.28).rotation.z = Math.PI;
+    if (out) greyOut(g);
+  }
+  function greyOut(g) {
+    g.traverse((o) => {
+      if (!o.material) return;
+      const c = o.material.color, l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+      o.material = mat(new T.Color(l, l, l), { roughness: 0.85 });
+    });
   }
   let tags = [], goal = null, look = null;
   const aim = V0(0, -0.2, 0.2);
@@ -167,6 +175,8 @@
       if (!mine) figure(cx * (rx + 0.75), cz * (rz + 0.75), colors[i % 8], p.eliminated, i);
       const tag = document.createElement("div"); tag.innerHTML = grid[i] ? grid[i].outerHTML : p.name; labels.append(tag);
       const card = tag.firstElementChild;
+      const result = s.game === "31" && s.revealedHands?.find((r) => r.id === p.id);
+      if (card && result) card.insertAdjacentHTML("beforeend", `<div class="score ${result.lostLife ? "lost" : ""}">${Number(result.score)} pt</div>`);
       if (card && s.game === "scommessa" && s.cardsPerHand > 1 && !p.eliminated) {
         const done = p.tricks || 0, state3 = p.bid == null ? "" : done > p.bid ? "over" : done === p.bid ? "ok" : "";
         card.classList.add("bet");
@@ -235,7 +245,8 @@
     for (const [tag, at] of tags) {
       const v = at.clone().project(cam);
       const y = (1 - v.y) * 50, m = y < 30 ? 27 : 9;
-      tag.style.left = Math.max(m, Math.min(100 - m, (v.x + 1) * 50)) + "%"; tag.style.top = Math.max(12, y) + "%";
+      tag.style.left = Math.max(m, Math.min(100 - m, (v.x + 1) * 50)) + "%";
+      tag.classList.toggle("far", y < 30); tag.style.top = y < 30 ? "4px" : y + "%";
     }
     live.forEach((m, k) => {
       const u = m.userData;
