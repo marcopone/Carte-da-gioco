@@ -27,62 +27,81 @@ body.lobby{height:auto;min-height:100dvh;overflow:auto}
 .turn .plate{background:#c9963f;color:#241706;animation:pulse 1s infinite}@keyframes pulse{50%{box-shadow:0 0 24px 8px #ffd76a}}
 .say{display:table;margin:2px auto 0;padding:2px 10px;border-radius:99px;font-weight:900;font-size:13px;background:#2563eb;color:#fff;box-shadow:0 3px 8px #000}
 .say.lascia{background:#555}.say.check{background:#15803d}.say.rilancia,.say.punta{background:#c2410c}.say.allin{background:#000;border:2px solid #f33}.say.wait,.say.tocca{background:#fff0bd;color:#241706}
-.banner{position:fixed;left:50%;top:4px;translate:-50%;margin-left:-6%;z-index:9;padding:8px 18px;border-radius:14px;text-align:center;font-size:15px;background:#08201bf2;border:2px solid #f3d58d;white-space:nowrap}
+.banner{position:fixed;left:50%;top:4px;left:36%;translate:-50%;z-index:9;padding:8px 18px;border-radius:14px;text-align:center;font-size:15px;background:#08201bf2;border:2px solid #f3d58d;white-space:nowrap}
 #bar{display:block!important;left:auto!important;right:8px!important;bottom:8px!important}#bar>div{background:none!important;max-width:none!important;padding:0!important}
 .fab{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.fab>div{display:flex;gap:6px}.fab .main{padding:9px 26px;border-radius:99px;font-size:17px}
 button.round{width:58px;height:58px;border-radius:50%;padding:0;font-size:13px;line-height:1.15;font-weight:900;box-shadow:0 5px 10px #000a}.round.black{background:#050505;color:#fff;border:2px solid #e3bd6a}.round.fold{background:#7a1c24}
 .panel-bet,.ask{position:fixed;right:8px;bottom:118px;width:250px;padding:10px!important;border-radius:16px!important;background:#08201bfa!important;border:1px solid #e3bd6a;box-shadow:0 10px 30px #000c;text-align:center}
 #bar>div.panel-bet,#bar>div.ask{background:#08201b!important;padding:10px!important}
 .panel-bet .head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:3px 0;font-size:13px}.panel-bet input{width:100%!important;font-size:22px;font-weight:900;padding:2px}.panel-bet .steps{display:flex;justify-content:space-between;margin:4px 0}.ask>div{margin-top:8px}
+.grey{filter:grayscale(1);opacity:.45}.plate i{display:block;font-size:9px;font-style:normal;color:#9fd3ff;line-height:1}.say.buio{font-size:11px;padding:1px 7px;background:#334155}
+#call.on{left:34%}
+#rot{display:none;position:fixed;inset:0;z-index:60;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:30px;font-size:20px;background:#071916;color:#e3bd6a}
+@media(orientation:portrait) and (max-width:700px){body.ingame #rot{display:flex}}
 </style>
 <link rel="stylesheet" class="menu-css" href="/base.css?v=1">
 <link rel="stylesheet" class="menu-css" href="/stile.css?v=1">
 <link rel="stylesheet" class="menu-css" href="/moderno.css?v=1"></head><body>
-<div id="top"></div><div id="game"></div><div id="bar"></div><div id="allin">ALL IN</div><div id="call">Tocca a te</div><div id="clock"></div><div id="pop"></div>
+<div id="top"></div><div id="game"></div><div id="bar"></div><div id="allin">ALL IN</div><div id="call">Tocca a te</div><div id="clock"></div><div id="rot"><p>Ruota il telefono in orizzontale per giocare</p><button data-do="rotate">Gioca a schermo intero</button></div><div id="pop"></div>
 <script src="/socket.io/socket.io.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const socket = io(), $ = (i) => document.getElementById(i), STEPS = [1, 10, 20, 50, 100];
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const img = (c, cls = "", extra = "") => `<img class="card ${cls}" ${extra} alt="${c ? c.n + c.s : "coperta"}" src="/carte/${c ? c.n + c.s : "bg"}.jpg">`;
-const SOUND = { deal: "pesca-31", burn: "gioca-carta", board: "scopri-carta", chip: "presa-scommessa", allin: "bussa", win: "vittoria", end: "game-over", shuffle: "mescola-mazzo" };
+const BOT_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"></rect><line x1="12" y1="3" x2="12" y2="7"></line><circle cx="9" cy="13" r="1.3" fill="#7dd3fc"></circle><circle cx="15" cy="13" r="1.3" fill="#7dd3fc"></circle><line x1="9" y1="16.5" x2="15" y2="16.5"></line></svg>`;
+    const CROWN_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="#f2c45a" stroke="#f2c45a" stroke-width="1.6" stroke-linejoin="round" aria-label="Host"><path d="M3 18l1.5-10 5.5 4.5L12 5l2 7.5L19.5 8 21 18H3zm0 2h18v2H3v-2z"></path></svg>`;
+const SOUND = { deal: "pesca-31", burn: "gioca-carta", board: "scopri-carta", chip: "presa-scommessa", allin: "bussa", win: "vittoria", end: "game-over", bet: "punta", collect: "incasso", shuffle: "mescola-mazzo" };
 const play = (n) => { const a = new Audio(`/suoni/${SOUND[n]}.mp3`); a.volume = 0.6; a.play().catch(() => {}); };
 let betOpen = false, askAll = false, deadline = 0, s = null, prev = null, bet = 0, turnKey = "", open = false;
 // Frecce colorate: ogni direzione si spegne da sola quando porterebbe fuori dai limiti.
 const stepper = (id, v, lo, hi) => STEPS.map((d) => `<span class="st c${d}" style="${v + d > hi && v - d < lo ? "opacity:.3" : ""}"><button data-step="${d}" data-for="${id}" ${v + d > hi ? "disabled" : ""}>▲${d}</button><button data-step="${-d}" data-for="${id}" ${v - d < lo ? "disabled" : ""}>▼${d}</button></span>`).join("");
 
-const cfg = { name: "", chips: 100, pct: 80, last: false, blinds: true, sb: 1, bots: 0, timer: false, sec: 30 };
+const room = (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+async function goFull() { try { await document.documentElement.requestFullscreen(); await screen.orientation.lock("landscape"); } catch (_) {} }
+const cfg = { name: "", chips: 100, pct: 80, last: false, blinds: true, sb: 1, bots: 0, timer: false, sec: 30, edit: false };
 // Gli stili del menu valgono solo fuori dal tavolo.
 function menu(on) {
+  document.body.classList.toggle("ingame", !on);
   document.querySelectorAll(".menu-css").forEach((l) => (l.disabled = !on));
   document.body.classList.toggle("lobby", on);
 }
 const shell = (body, buttons) => `<div class="shell"><div class="topbar"><h1>Texas Hold'em</h1><div class="row">${buttons}</div></div>${body}</div>`;
 const INFO = `<button class="ghost info-btn" data-do="rules" aria-label="Regolamento">i</button>`;
-let view = "home";
+let view = room ? "join" : "home";
 const field = (label, key, value, off) => `<div class="field-row"><span class="muted">${label}</span><div class="stepper" data-key="${key}"><input data-cfg="${key}" type="number" value="${value}" ${off ? "disabled" : ""}><div class="stepper-arrows"><button type="button" class="stepper-btn" data-dir="1" ${off ? "disabled" : ""}>▲</button><button type="button" class="stepper-btn" data-dir="-1" ${off ? "disabled" : ""}>▼</button></div></div></div>`;
 const check = (label, key) => `<div class="field-row"><span class="muted">${label}</span><input type="checkbox" data-cfg="${key}" ${cfg[key] ? "checked" : ""}></div>`;
+const options = (button) => `<div class="panel stack">${field("Bot", "bots", cfg.bots)}${field("Fiches iniziali", "chips", cfg.chips)}
+  <div class="row" style="justify-content:flex-end">${stepper("chips", cfg.chips, 1, 100000)}</div>
+  ${field("Obiettivo (%)", "pct", cfg.last ? 100 : cfg.pct, cfg.last)}<div class="muted" id="goal" style="text-align:right"></div>
+  ${check("Ultimo giocatore in vita", "last")}${check("Piccolo e grande buio", "blinds")}${check("Timer turno", "timer")}${cfg.timer ? field("Secondi", "sec", cfg.sec) : ""}${button}</div>`;
+const FS = `<button class="ghost" data-do="full" aria-label="Schermo intero">⛶</button>`;
 function lobby() {
   menu(true);
   $("top").innerHTML = "";
-  const create = `<div class="panel stack">${field("Bot", "bots", cfg.bots)}${field("Fiches iniziali", "chips", cfg.chips)}
-    <div class="row" style="justify-content:flex-end">${stepper("chips", cfg.chips, 1, 100000)}</div>
-    ${field("Obiettivo (%)", "pct", cfg.last ? 100 : cfg.pct, cfg.last)}<div class="muted" id="goal" style="text-align:right"></div>
-    ${check("Ultimo giocatore in vita", "last")}${check("Small e Big Blind", "blinds")}${cfg.blinds ? field("Small Blind", "sb", cfg.sb) : ""}
-    ${check("Timer turno", "timer")}${cfg.timer ? field("Secondi", "sec", cfg.sec) : ""}
-    <button data-do="create">Entra nella sala d’attesa</button></div>`;
-  const join = `<div class="panel stack"><input id="code" type="text" placeholder="Codice stanza" maxlength="4" style="text-transform:uppercase"><button data-do="join">Entra nella lobby</button></div>`;
+  const join = `<div class="panel stack"><input id="code" type="text" placeholder="Codice stanza" maxlength="4" value="${esc(room)}" style="text-transform:uppercase"><button data-do="join">Entra nella lobby</button></div>`;
   $("game").innerHTML = shell(`<div class="stack"><input data-cfg="name" type="text" placeholder="Inserisci il tuo nome" maxlength="16" value="${esc(cfg.name)}">
     <div class="row"><button data-do="openCreate" style="flex:1">Crea partita</button><button data-do="openJoin" class="ghost" style="flex:1">Unisciti</button></div>
-    ${view === "create" ? create : view === "join" ? join : ""}</div>`, `${INFO}<button class="ghost" data-do="home">Giochi</button>`);
+    ${view === "create" ? options(`<button data-do="create">Entra nella sala d’attesa</button>`) : view === "join" ? join : ""}</div>`, `${INFO}${FS}<button class="ghost" data-do="home">Giochi</button>`);
   if ($("goal")) goal();
 }
+const link = () => `${location.origin}/texas.html?room=${s.code}`;
+const qr = (box, size) => window.QRCode ? new QRCode(box, { text: link(), width: size, height: size, correctLevel: QRCode.CorrectLevel.H }) : (box.textContent = "QR non disponibile");
+const SHARE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>`;
 function waiting() {
   menu(true);
   $("top").innerHTML = ""; $("bar").innerHTML = "";
-  const host = s.host === s.you, ready = s.players.length >= 2;
-  $("game").innerHTML = shell(`<div class="stack"><div class="panel lobby-top"><div><div class="muted">Codice partita</div><div style="font-size:32px;font-weight:900;color:var(--gold);letter-spacing:.14em">${s.code}</div><span class="muted">obiettivo ${s.pct}% · ${s.sb ? `blind ${s.sb}/${s.sb * 2}` : "senza blind"}</span></div></div>
-    ${s.players.map((p) => `<div class="p-card"><b>${esc(p.name)}</b> ${p.id === s.host ? '<span class="chip">Host</span>' : ""}</div>`).join("")}
-    ${host ? `<button data-do="start" ${ready ? "" : "disabled"}>${ready ? "Inizia partita" : "Servono almeno 2 giocatori"}</button>` : '<div class="muted">Attendi l’host</div>'}</div>`, `${INFO}<button class="ghost" data-do="leave">Esci</button>`);
+  const host = s.host === s.you, ready = s.players.length >= 2, c = s.cfg;
+  const cards = s.players.map((p) => { const h = p.id === s.host; return `<div class="p-card ${h ? "host-card" : ""}"><span class="p-name">${h ? CROWN_ICON : ""}${p.bot ? BOT_ICON : ""}<span>${esc(p.name)}</span></span>
+    <div class="mini-badges">${h ? `<span class="mini-badge host">${CROWN_ICON} Host</span>` : ""}<span class="mini-badge ${p.bot ? "bot" : ""}">${p.bot ? `${BOT_ICON} Bot` : "Giocatore"}</span><span class="mini-badge">${c.chips} fiches</span></div>
+    ${host && !h && !p.bot ? `<button type="button" class="transfer-btn" data-do="give" data-id="${p.id}">Assegna host</button>` : ""}</div>`; }).join("");
+  $("game").innerHTML = shell(`<div class="stack"><div class="panel lobby-top"><div><div class="muted">Codice partita</div><div style="font-size:32px;font-weight:900;color:var(--gold);letter-spacing:.14em">${s.code}</div>
+    <div class="row" style="margin-top:6px"><span class="muted">obiettivo ${s.pct}% · ${c.blinds ? "con i bui" : "senza bui"} · ${c.bots} bot</span>${host ? `<button class="ghost icon-btn" data-do="edit" title="Modifica" style="width:32px;height:32px">✎</button>` : ""}</div></div>
+    <div class="row"><div class="qr-wrap" id="qrBox" data-do="bigqr"></div><button class="ghost icon-btn" data-do="share" title="Condividi">${SHARE}</button></div></div>
+    ${host && cfg.edit ? options(`<button data-do="save">Salva</button>`) : ""}<div class="grid-players">${cards}</div>
+    ${host ? `<button data-do="start" ${ready ? "" : "disabled"}>${ready ? "Avvia partita" : "Servono almeno 2 giocatori"}</button>` : '<div class="muted">Attendi l’host</div>'}</div>`, `${INFO}${FS}<button class="ghost" data-do="leave">Esci</button>`);
+  qr($("qrBox"), 104);
+  if ($("goal")) goal();
 }
 function goal() { const n = +cfg.bots + 1; $("goal").textContent = n > 1 ? `= ${Math.ceil((cfg.chips * n * (cfg.last ? 100 : cfg.pct)) / 100)} fiches con ${n} giocatori` : ""; }
 
@@ -96,18 +115,18 @@ const at = (p) => `left:${p.x}%;top:${p.y}%`;
 function actions() {
   const i = s.players.findIndex((p) => p.id === s.you), p = s.players[i];
   if (!p || s.turn !== i || s.result) return "";
-  const call = Math.min(s.current - p.bet, p.stack), min = call || Math.min(s.minRaise, p.stack);
-  const key = `${s.hand}-${s.street}-${s.current}`;
+  const call = Math.min(s.current - p.bet, p.stack), min = s.need ? Math.min(s.need, p.stack) : call || Math.min(s.minRaise, p.stack);
+  const key = `${s.hand}-${s.street}-${s.current}-${s.need}`;
   if (key !== turnKey) { turnKey = key; bet = min; }
   bet = Math.min(p.stack, Math.max(min, bet));
-  const raise = p.bet + bet - s.current, ok = raise > 0 && !p.acted && (raise >= s.minRaise || bet === p.stack);
+  const raise = p.bet + bet - s.current, ok = s.need ? true : raise > 0 && !p.acted && (raise >= s.minRaise || bet === p.stack);
   const raiseName = s.current ? "Rilancia" : "Punta";
   if (askAll) return `<div class="ask"><b>Sei sicuro di fare all in?</b><div><button class="gold" data-do="allin">Sì, ${p.stack}</button> <button data-do="noall">No</button></div></div>`;
   const panel = betOpen ? `<div class="panel-bet"><div class="head"><span>Hai <b>${p.stack}</b></span><span>Restano <b>${p.stack - bet}</b></span><button data-do="closebet">✕</button></div>
     <input type="number" id="amt" value="${bet}" min="${min}" max="${p.stack}"><div class="steps">${stepper("bet", bet, min, p.stack)}</div>
     <div class="head"><button data-do="reset">Annulla</button><button class="gold" data-do="raise" ${ok ? "" : "disabled"}>PUNTA ${bet}</button></div></div>` : "";
-  return `${panel}<div class="fab"><button class="main gold" data-do="openbet" ${p.acted ? "disabled" : ""}>PUNTA…</button>
-    <div><button class="round fold" data-do="fold">Lascia</button><button class="round gold" data-do="${call ? "call" : "check"}">${call ? `PUNTA<br>${call}` : "CHECK"}</button><button class="round black" data-do="askall" ${p.acted && p.stack > call ? "disabled" : ""}>ALL<br>IN</button></div></div>`;
+  return `${panel}<div class="fab"><button class="main gold" data-do="openbet" ${p.acted ? "disabled" : ""}>Fai una puntata</button>
+    <div>${s.need ? `<button class="round gold" data-do="min">PUNTA<br>${min}</button>` : `<button class="round fold" data-do="fold">Lascia</button><button class="round gold" data-do="${call ? "call" : "check"}">${call ? `PUNTA<br>${call}` : "CHECK"}</button>`}<button class="round black" data-do="askall" ${p.acted && p.stack > call ? "disabled" : ""}>ALL<br>IN</button></div></div>`;
 }
 function render() {
   if (!s) return lobby();
@@ -120,7 +139,7 @@ function render() {
   s.players.forEach((p, i) => {
     const q = spot(i), me = p.id === s.you;
     const cards = p.cards && !p.out ? (p.hole || [null, null]).map((c) => img(c, "", `data-h="${i}"`)).join("") : "";
-    const plate = `<div class="plate"><span>${s.dealer === i ? "Ⓓ " : ""}<b>${esc(p.name)}</b>${p.out ? " · eliminato" : ""}</span></div>${p.allIn || p.said || s.turn === i ? `<div class="say ${p.allIn ? "allin" : (p.said || "wait").split(" ")[0].toLowerCase()}">${p.allIn ? "ALL IN" : s.turn === i ? "tocca a " + (me ? "te" : "lui") + "…" : esc(p.said)}</div>` : ""}`;
+    const plate = `<div class="plate"><span>${s.dealer === i ? "Ⓓ " : ""}<b>${esc(p.name)}</b>${p.out ? " · eliminato" : ""}${i === s.sbi ? "<i>Piccolo buio</i>" : i === s.bbi ? "<i>Grande buio</i>" : ""}</span></div>${p.allIn || p.said || s.turn === i ? `<div class="say ${p.allIn ? "allin" : (/buio/.test(p.said) ? "buio" : (p.said || "wait").split(" ")[0].toLowerCase())}">${p.allIn ? "ALL IN" : s.turn === i ? "tocca a " + (me ? "te" : "lui") + "…" : esc(p.said)}</div>` : ""}`;
     html += `<div class="seat ${me ? "me" : ""} ${p.folded && !p.out ? "folded" : ""} ${s.turn === i ? "turn" : ""}" style="${at(q)};--fy:${q.dy * 3}vmin"><div class="cards">${cards}</div>${plate}</div>`;
   });
   if (s.winner) html += `<div class="box" style="width:300px;text-align:center"><h2>${esc(s.players.find((p) => p.id === s.winner).name)} vince la partita</h2>${s.host === s.you ? '<button class="gold" data-do="start">Rivincita</button> ' : ""}<button data-do="detail">Ultima mano</button></div>`;
@@ -136,7 +155,7 @@ function animate(newHand, shown) {
   else if (s.board.length > shown) { play("burn"); setTimeout(() => play("board"), 500); }
   s.players.forEach((p, i) => {
     const old = newHand ? 0 : prev.players[i]?.total || 0;
-    if (p.total > old) play("chip");
+    if (p.total > old) play("bet");
     if (p.allIn && !prev?.players[i]?.allIn) { play("allin"); $("allin").style.display = "grid"; setTimeout(() => ($("allin").style.display = "none"), 1100); }
   });
   const mine = s.turn >= 0 && s.players[s.turn]?.id === s.you && !s.result;
@@ -144,7 +163,6 @@ function animate(newHand, shown) {
   $("call").classList.toggle("on", mine);
   if (mine && !was) { $("call").classList.remove("go"); void $("call").offsetWidth; $("call").classList.add("go"); }
   if (!mine) betOpen = askAll = false;
-  if (s.result && !prev?.result) setTimeout(() => play("chip"), 900);
   if (s.winner === s.you && prev?.winner !== s.you) { play("win"); fireworks(); }
   else if (s.winner && !prev?.winner) play("end");
 }
@@ -176,26 +194,30 @@ const RANKS = [
   ["Doppia coppia", "1d 1c 10d 10c 9s", "Due coppie e un kicker. Batte la coppia."],
   ["Coppia", "10d 10c 1s 9b 8d", "Due carte uguali e tre kicker. Batte la carta alta."],
   ["Carta alta", "1d 10c 9s 8b 6d", "Nessuna combinazione: conta la carta più alta."]];
-const rules = () => `<h2>Regolamento</h2>
-<h3>La partita</h3><p>Mazzo napoletano da 40 carte, da 2 a 8 giocatori. Ognuno riceve 2 carte private; sul tavolo arrivano 5 carte comuni: flop (3), turn (1), river (1). Vince la mano la migliore combinazione di 5 carte scelte tra le 7. La partita si vince raggiungendo l’obiettivo di fiches.</p>
-<h3>Small e Big Blind</h3><p>Facoltativi. Il Big Blind è il doppio dello Small Blind. In due, il dealer paga lo Small Blind e parla per primo prima del flop; dopo parla per primo il Big Blind.</p>
-<h3>Puntate</h3><p>Check se nessuno ha puntato; Bet è la prima puntata; Call pareggia; Raise aumenta di almeno l’ultimo rilancio; Fold abbandona le fiches già messe. Il giro finisce quando tutti hanno pareggiato o sono all-in.</p>
-<h3>Carte bruciate</h3><p>Prima di flop, turn e river si brucia una carta coperta, che nessuno vede o usa.</p>
-<h3>All-in e piatti laterali</h3><p>Chi non ha abbastanza fiches può andare all-in. Ciascuno vince solo ciò a cui ha contribuito: l’eccedenza forma piatti laterali, assegnati separatamente. Un all-in inferiore al rilancio minimo non riapre i rilanci.</p>
-<h3>Vincitore e spareggi</h3><p>Prima la combinazione, poi i valori e i kicker (Asso, Re, Cavallo, Fante, 7…2). Solo se tutto è identico contano i semi, dal più basso: Bastoni, Spade, Coppe, Denari. Se le cinque carte sono le stesse per più giocatori, il piatto si divide.</p>
-<h2>Graduatoria, dalla più forte</h2>${RANKS.map((r, i) => `<div class="rank"><h3>${i + 1}. ${r[0]}</h3>${r[1].split(" ").map((c) => img({ n: parseInt(c), s: c.slice(-1) }, i < 9 ? "" : "")).join("")}<div>${r[2]}</div></div>`).join("")}`;
+const GREY = { 2: "1d", 6: "1d 9c", 7: "9s", 8: "1s 9b 8d", 9: "10c 9s 8b 6d" };
+const PAGES = {
+  "La partita": `<p>Mazzo napoletano da 40 carte, da 2 a 8 giocatori. Ognuno riceve 2 carte private; sul tavolo arrivano 3 carte (flop), poi 1 (turn) e 1 (river), dopo aver bruciato ogni volta una carta coperta.</p><p>Vince la mano la migliore combinazione di 5 carte tra le 7. Vince la partita chi raggiunge l’obiettivo di fiches.</p>`,
+  "Puntate": `<p><b>Piccolo e grande buio</b> (facoltativi): il primo dopo il dealer deve puntare quanto vuole, almeno 1; il successivo almeno il doppio. A ogni mano passano al giocatore seguente. In due, il dealer è il piccolo buio.</p><p>Poi si può vedere, rilanciare, lasciare oppure fare check se nessuno ha puntato di più.</p><p><b>All in</b>: chi non ha abbastanza fiches punta tutto e vince solo la parte a cui ha contribuito; il resto forma piatti laterali.</p><p><b>Spareggi</b>: prima valori e kicker; solo se identici, i semi: Bastoni, Spade, Coppe, Denari.</p>`,
+};
+const combos = () => RANKS.map((r, i) => `<div class="rank"><b>${i + 1}. ${r[0]}</b><div>${r[1].split(" ").map((c) => img({ n: parseInt(c), s: c.slice(-1) }, (GREY[i] || "").split(" ").includes(c) ? "grey" : "")).join("")}</div><small>${r[2]}</small></div>`).join("");
+function rules(tab) {
+  const names = [...Object.keys(PAGES), "Combinazioni"];
+  return `<h2>Regolamento</h2><div class="rules-tabs">${names.map((n, i) => `<button class="ghost ${i === tab ? "active-tab" : ""}" data-tab="${i}">${n}</button>`).join("")}</div>${tab === 2 ? combos() : PAGES[names[tab]]}`;
+}
 function popup(body) { open = Boolean(body); $("pop").innerHTML = body ? `<div class="box" style="z-index:40;width:min(680px,96vw)"><button data-do="close" style="position:sticky;top:0;float:right">✕</button>${body}</div>` : ""; }
 
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("button");
+  const b = e.target.closest("button, [data-do]");
   if (!b) return;
+  if (b.dataset.tab !== undefined) return popup(rules(+b.dataset.tab));
+  if (b.dataset.do === "bigqr") { popup(`<div id="qrLarge" style="display:grid;place-items:center;background:#fff;padding:16px"></div><p>${link()}</p>`); return qr($("qrLarge"), 260); }
   const { step, for: target, do: what, dir } = b.dataset;
   if (dir) {
     const k = b.closest(".stepper").dataset.key, by = +dir * (k === "pct" || k === "sec" ? 5 : 1);
     cfg[k] = Math.max(k === "bots" ? 0 : k === "pct" || k === "sec" ? 5 : 1, Math.min({ bots: 7, pct: 100, sec: 180 }[k] || 100000, cfg[k] + by));
-    return lobby();
+    return render();
   }
-  if (what === "openbet") { const p = s.players.find((x) => x.id === s.you); betOpen = true; bet = Math.min(p.stack, s.current - p.bet + s.minRaise); return render(); }
+  if (what === "openbet") { const p = s.players.find((x) => x.id === s.you); betOpen = true; bet = Math.min(p.stack, s.need || s.current - p.bet + s.minRaise); return render(); }
   if (what === "closebet") { betOpen = false; return render(); }
   if (what === "askall") { askAll = true; betOpen = false; return render(); }
   if (what === "noall") { askAll = false; return render(); }
@@ -203,16 +225,22 @@ document.addEventListener("click", (e) => {
   if (what === "openCreate" || what === "openJoin") { view = what === "openCreate" ? "create" : "join"; return lobby(); }
   if (step) { if (target === "bet") bet += +step; else cfg.chips = Math.max(1, cfg.chips + +step); return render(); }
   if (what === "create") socket.emit("tx:create", { ...cfg, lastMan: cfg.last });
+  else if (what === "edit") { cfg.edit = !cfg.edit; Object.assign(cfg, s.cfg, { last: s.cfg.pct === 100 }); render(); }
+  else if (what === "save") { cfg.edit = false; socket.emit("tx:edit", { ...cfg, lastMan: cfg.last }); }
+  else if (what === "give") socket.emit("tx:host", b.dataset.id);
+  else if (what === "share") (navigator.share ? navigator.share({ title: "Texas Hold'em", url: link() }) : navigator.clipboard.writeText(link()).then(() => popup("<p>Link copiato</p>"))).catch(() => {});
+  else if (what === "min") socket.emit("tx:act", { type: "raise", amount: Math.min(s.need, s.players.find((x) => x.id === s.you).stack) });
   else if (what === "join") socket.emit("tx:join", { code: $("code").value, name: cfg.name });
   else if (["start", "next"].includes(what)) socket.emit("tx:" + what);
   else if (["fold", "check", "call", "allin", "raise"].includes(what)) socket.emit("tx:act", { type: what, amount: bet });
   else if (what === "reset") { turnKey = ""; render(); }
-  else if (what === "rules") popup(rules());
+  else if (what === "rules") popup(rules(0));
   else if (what === "detail") popup(detail());
   else if (what === "close") popup("");
+  else if (what === "rotate") goFull();
   else if (what === "home") location.href = "/";
   else if (what === "leave") { socket.emit("tx:leave"); s = prev = null; $("bar").innerHTML = ""; popup(""); render(); }
-  else if (what === "full") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  else if (what === "full") document.fullscreenElement ? document.exitFullscreen() : goFull();
 });
 document.addEventListener("change", (e) => {
   const k = e.target.dataset.cfg;
@@ -220,7 +248,10 @@ document.addEventListener("change", (e) => {
   if (!k) return;
   const v = e.target.type === "checkbox" ? e.target.checked : k === "name" ? e.target.value : Math.max(k === "bots" ? 0 : 1, Math.floor(+e.target.value) || 0);
   cfg[k] = k === "bots" ? Math.min(7, v) : k === "pct" ? Math.min(100, Math.max(5, v)) : v;
-  if (k !== "name") lobby();
+  // Si ridisegna solo per le caselle: altrimenti la tastiera si chiuderebbe.
+  if (e.target.type === "checkbox") return render();
+  if (k !== "name") e.target.value = cfg[k];
+  if ($("goal")) goal();
 });
 socket.on("tx:state", (state) => { s = state; deadline = state.left ? Date.now() + state.left : 0; render(); });
 setInterval(() => { $("clock").textContent = deadline && s?.started ? `⏱ ${Math.max(0, Math.ceil((deadline - Date.now()) / 1000))}` : ""; }, 250);
@@ -228,5 +259,5 @@ socket.on("tx:error", (m) => popup(`<p>${esc(m)}</p>`));
 socket.on("disconnect", () => { s = prev = null; $("bar").innerHTML = ""; lobby(); });
 lobby();
 </script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/texas3d.js?v=4"></script>
+<script src="/texas3d.js?v=5"></script>
 </body></html>
