@@ -42,4 +42,15 @@ body.t3d .labels>div.me{left:6px;bottom:4px;top:auto;transform:none}
 #stage3d #unTargetWrap *{pointer-events:inherit}
 #stage3d #unTargetCards{justify-content:center;gap:6px}#stage3d #unTargetCards .card-img{width:52px;height:82px}
 #stage3d #unTargetWrap .field-row{justify-content:center;gap:12px}
-@media (orientation:portrait) and (max-width:700px){body.t3d::after{content:"Ruota il telefono in orizzontale per giocare";position:fixed;inset:0;z-index:2000;display:grid;place-items:center;text-align:center;padding:40px;font-size:22px;background:#071916;color:#e3bd6a}}
+#rot{display:none;position:fixed;inset:0;z-index:2000;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:40px;font-size:22px;background:#071916;color:#e3bd6a}
+@media (orientation:portrait) and (max-width:700px){body.t3d #rot{display:flex}}
+body.t3d .fx-card{display:none}
+body.t3d.g31 #drawn31Wrap{left:50%;right:auto;bottom:31dvh;transform:translateX(-50%)}
+body.t3d.g31 #summaryBox{display:none}
+body.t3d.g31.show-hands #summaryBox{display:flex}
+h1{background:linear-gradient(#fff1c9,#d6a84f);-webkit-background-clip:text;background-clip:text;color:transparent}
+body:not(.t3d) .shell{background:linear-gradient(160deg,rgba(20,58,48,.96),rgba(6,20,17,.97));box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,230,170,.18)}
+body:not(.t3d) button:not(.ghost):not(.danger):not(.stepper-btn):not(.solitaire-stock-card):not(#fsBtn){background:linear-gradient(#f3d58d,#c9963f);color:#241706;border:0;font-weight:700;box-shadow:0 5px 14px rgba(0,0,0,.35)}
+input:not([type=checkbox]),select{background:rgba(0,0,0,.28);border:1px solid rgba(227,189,106,.35)}
+input[type=checkbox]{accent-color:#e3bd6a;width:22px;height:22px}
+.game-cover-card{border-color:rgba(227,189,106,.55)}
