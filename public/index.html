@@ -509,7 +509,7 @@
           </select>
         </div>
         <div class="field-row"><span class="muted">Chi prende inizia</span><input id="editLeaderChk" type="checkbox" /></div>
-          <div class="field-row"><span class="muted">Massimo 5 carte</span><input id="editFiveChk" type="checkbox" /></div>
+          <div class="field-row"><span class="muted">Parti da 5 carte</span><input id="editFiveChk" type="checkbox" /></div>
       </div>
       <button id="saveSettingsBtn">Salva</button>
     </div>
@@ -535,7 +535,7 @@
       <div id="pickScommessaBtn" class="game-cover-card" role="button" tabindex="0">
         <img src="/gioco-scommessa.png" alt="Copertina Scommessa" class="game-cover-img" />
         <div class="game-cover-title">Scommessa</div>
-        <div class="game-cover-sub">Fino a 6 giocatori</div>
+        <div class="game-cover-sub">Fino a 8 giocatori</div>
       </div>
       <div id="pickUomoNeroBtn" class="game-cover-card" role="button" tabindex="0">
         <img src="/gioco-uomo-nero.png" alt="Copertina Uomo Nero" class="game-cover-img" />
@@ -612,7 +612,7 @@
             </select>
           </div>
           <div class="field-row"><span class="muted">Chi prende inizia</span><input id="leaderFollowsChk" type="checkbox" /></div>
-          <div class="field-row"><span class="muted">Massimo 5 carte</span><input id="fiveChk" type="checkbox" /></div>
+          <div class="field-row"><span class="muted">Parti da 5 carte</span><input id="fiveChk" type="checkbox" /></div>
         </div>
         <button id="confirmCreateBtn">Entra nella sala d'attesa</button>
       </div>
@@ -1125,7 +1125,7 @@
       return [
         { title: "Obiettivo e prese", items: ["Dichiari quante prese farai nella mano; a fine mano perdi tante vite quanta è la distanza tra scommessa e prese.", "La somma delle scommesse non può pareggiare le carte distribuite (vincolo solo sull'ultimo giocatore)."] },
         { title: "Carta in testa", items: ["Nella mano da 1 carta vedi le carte degli altri e scegli se Prendere o Non prendere la più alta."] },
-        { title: inRoom ? "Configurazione di questa partita" : "Opzioni e varianti di Scommessa", items: [`Vite (${lives}).`, `Bot (${bots}).`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo).", `Jolly (${jollyTxt}).`, ladderLabel(scommessaCfg.ladderMode), "Massimo 5 carte (" + (scommessaCfg.fiveCards || (inRoom ? state.players.length : bots + 1) >= 7 ? "attiva" : "disattivata") + "): se attiva, si parte da 5 carte (poi 4, 3, 2, 1) con qualsiasi numero di giocatori, e 5 resta il massimo anche quando si risale o si ricomincia. È obbligatoria con 7 o 8 giocatori.", "Si gioca fino a 8 giocatori.", scommessaCfg.leaderFollowsTrick ? "Chi prende inizia (attivo)." : "Chi prende inizia (disattivo)."] }
+        { title: inRoom ? "Configurazione di questa partita" : "Opzioni e varianti di Scommessa", items: [`Vite (${lives}).`, `Bot (${bots}).`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo).", `Jolly (${jollyTxt}).`, ladderLabel(scommessaCfg.ladderMode), "Parti da 5 carte (" + (scommessaCfg.fiveCards || (inRoom ? state.players.length : bots + 1) >= 7 ? "attiva" : "disattivata") + "): se attiva, si parte da 5 carte (poi 4, 3, 2, 1) con qualsiasi numero di giocatori, e 5 resta il massimo anche quando si risale o si ricomincia. È obbligatoria con 7 o 8 giocatori.", "Si gioca fino a 8 giocatori.", scommessaCfg.leaderFollowsTrick ? "Chi prende inizia (attivo)." : "Chi prende inizia (disattivo)."] }
       ];
     }
 
@@ -1218,7 +1218,7 @@
       el("scommessaCreateOpts").style.display = isScommessa ? "flex" : "none";
       const showLives = !isUomoNero || Boolean(el("createUomoNeroLivesMode").checked);
       el("createLivesRow").style.display = showLives ? "flex" : "none";
-      el("createBots").setAttribute("max", (isScommessa || isUomoNero) ? 5 : 7);
+      el("createBots").setAttribute("max", isUomoNero ? 5 : 7);
       syncStepper(el("createBots"));
     }
 
@@ -1290,7 +1290,7 @@
       el("editScommessaOpts").style.display = isScommessa ? "flex" : "none";
       const showLives = !isUomoNero || Boolean(el("editUomoNeroLivesMode").checked);
       el("editLivesRow").style.display = showLives ? "flex" : "none";
-      el("editBots").setAttribute("max", (isScommessa || isUomoNero) ? 5 : 7);
+      el("editBots").setAttribute("max", isUomoNero ? 5 : 7);
       syncStepper(el("editBots"));
     }
 
@@ -1681,7 +1681,7 @@
         else parts.unshift(`${s.livesSetting} vite`);
         if (s.game === "31" && s.noMercy31) parts.push("senza pietà");
         if (s.game === "31" && s.noFirstKnock) parts.push("no bussata al 1° giro");
-        if (s.game === "scommessa" && (s.scommessaSettings?.fiveCards || s.players.length >= 7)) parts.push("max 5 carte");
+        if (s.game === "scommessa" && (s.scommessaSettings?.fiveCards || s.players.length >= 7)) parts.push("si parte da 5");
         if (s.timerEnabled) parts.push(`${s.turnTimerSetting} sec`);
         if (s.game === "scommessa" && s.scommessaSettings) {
           parts.push(s.scommessaSettings.specialCard === "asso" ? "Asso jolly" : "Re jolly");
@@ -2223,5 +2223,7 @@
     };
     if (navigator.standalone) el("fsBtn").style.display = "none";
   </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/tavolo3d.js"></script>
 </body>
 </html>
