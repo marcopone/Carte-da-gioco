@@ -106,3 +106,6 @@ body.sol #fsBtn{display:none}
 #solHud .end strong{font-size:38px;color:#ffd76a}#solHud .end p{margin:0;font-size:13px}
 body.t3d.revealed #nextRoundBtn{top:46%}
 body.t3d.reveal31 #hand31,body.t3d.reveal31 #drawn31Wrap{visibility:hidden}
+body.myturn #turnCall{opacity:1;left:34%;top:7%;transform:translate(-50%,-50%) scale(.5)}
+body.myturn #turnCall.go{animation:turnCall2 1.6s ease-out}
+@keyframes turnCall2{0%{top:42%;transform:translate(-50%,-50%) scale(.4)}20%,70%{top:42%;transform:translate(-50%,-50%) scale(1)}}
