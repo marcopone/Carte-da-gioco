@@ -23,7 +23,7 @@
   const loader = new T.TextureLoader(), cache = {};
   const face = (u) => cache[u] || (cache[u] = mat(0xffffff, { map: loader.load(u) }));
   const url = (c) => `/carte/${c.fileCode || c.num}${SUIT_FILE[c.suit] || "d"}.jpg`;
-  const cream = mat(0xeadfc0), geo = new T.BoxGeometry(0.88, 0.05, 1.36), cards = new Map();
+  const cream = mat(0xeadfc0), geo = new T.BoxGeometry(0.88, 0.0125, 1.36), cards = new Map();
   let game = null, active = 0;
   function want(c, x, y, z, up, ring) {
     const key = url(c);
