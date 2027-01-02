@@ -147,6 +147,11 @@ function beginRoundReady(room) {
   room.roundReadyIds = activePlayers(room).filter((p) => p.isBot).map((p) => p.id);
   room.roundReadyDeadline = Date.now() + 20000;
 
+  if (activePlayers(room).every((p) => p.isBot)) {
+    const hand = room.handNumber;
+    setTimeout(() => { if (room.phase === "round_over" && room.handNumber === hand) { advanceRoundIfReady(room); broadcastRoom(room); } }, 4000);
+    return;
+  }
   if (advanceRoundIfReady(room)) return;
 
   room.roundReadyInterval = setInterval(() => {
