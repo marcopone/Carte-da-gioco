@@ -59,20 +59,52 @@
   const face = (url) => cache[url] || (cache[url] = mat(0xffffff, { map: loader.load(url) }));
   const cream = mat(0xeadfc0), cardGeo = new T.BoxGeometry(0.85, 0.035, 1.36);
   const url = (c) => c ? `/carte/${c.fileCode || c.num}${SUIT_FILE[c.suit] || "d"}.jpg` : "/carte/bg.jpg";
-  const live = new Map();
-  // Ogni carta vola dal punto di partenza alla sua destinazione, con un arco.
-  function place(key, card, pos, rot, from, seen) {
-    if (gone.has(key)) return;
-    seen.add(key);
-    let m = live.get(key);
-    if (!m) {
-      const u = url(card);
-      m = mesh(cardGeo, [cream, cream, face(u), face("/carte/bg.jpg"), cream, cream], scene);
-      m.position.copy(from); m.scale.setScalar(key[0] === "h" ? 0.6 : "ts".includes(key[0]) ? 1.15 : 1); live.set(key, m);
-    }
-    m.userData = { pos, rot, t: 0, start: m.position.clone(), r0: m.rotation.clone() };
-  }
   const V = (x, y, z) => new T.Vector3(x, y, z), deckAt = V(-0.65, 0.05, 0), discardAt = V(0.65, 0.05, 0);
+  // Ogni carta è un unico oggetto: si sposta da dove si trova a dove deve arrivare.
+  const all = new Set(), movers = new Set(), fans = new Map(), trick = new Map(), taken = new Set(), busy = new Set();
+  let disc = null, discBusy = false, stackM = [], layout = {}, handKey = "", seen31, seenUn, seenTrick, drawnFor = null, clickRect = null, drawnRect = null;
+  const Q = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z, "YXZ"));
+  const pose = (p, q = Q(0, 0, 0), s = 1.15) => ({ p, q, s });
+  const deckPose = () => pose(deckAt.clone().setY(0.6)), discPose = () => pose(discardAt.clone().setY(0.08), Q(0, 0.12, 0));
+  function setFace(m, c) { m.userData.face = url(c); m.material = [cream, cream, face(url(c)), face("/carte/bg.jpg"), cream, cream]; }
+  function card(c, at) {
+    const m = mesh(cardGeo, cream, scene); setFace(m, c);
+    m.position.copy(at.p); m.quaternion.copy(at.q); m.scale.setScalar(at.s); all.add(m); return m;
+  }
+  function drop(m) { if (!m) return; scene.remove(m); all.delete(m); movers.delete(m); }
+  function move(m, to, done, v = 0.026) {
+    Object.assign(m.userData, { a: { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.x }, to, t: 0, v, done }); movers.add(m);
+  }
+  const fan = (id) => fans.get(id) || fans.set(id, []).get(id);
+  // Traduce il posto di una carta sullo schermo (la tua mano) in un punto della scena.
+  function domPose(r) {
+    const box = stage.getBoundingClientRect();
+    const dir = V(((r.left + r.width / 2 - box.left) / box.width) * 2 - 1, 1 - ((r.top + r.height / 2 - box.top) / box.height) * 2, 0.5).unproject(cam).sub(cam.position).normalize();
+    const depth = 5 * dir.dot(cam.getWorldDirection(V(0, 0, 0))), o = new T.Object3D();
+    o.position.copy(cam.position).addScaledVector(dir, 5); o.lookAt(cam.position); o.rotateX(Math.PI / 2);
+    return pose(o.position, o.quaternion, (2 * depth * 0.364 * (r.height / box.height)) / 1.36);
+  }
+  const handRect = () => { const b = stage.getBoundingClientRect(); return { left: b.left + b.width / 2 - 30, top: b.bottom - 110, width: 60, height: 100 }; };
+  function toDom(m, sel, i, done) {
+    const e = document.querySelectorAll(sel + " .card-img")[i];
+    if (!e) { drop(m); return null; }
+    const r = e.getBoundingClientRect(); e.style.visibility = "hidden";
+    move(m, () => domPose(r), () => { drop(m); e.style.visibility = ""; done?.(); });
+    return r;
+  }
+  document.addEventListener("pointerdown", (ev) => {
+    const slot = ev.target.closest?.("#hand31 .card-img, #drawn31 .card-img, #handScommessa .card-img, #handScommessa .card-slot");
+    if (slot) clickRect = slot.getBoundingClientRect();
+  }, true);
+  renderer.domElement.addEventListener("click", (ev) => {
+    if (!stage.classList.contains("drawing")) return;
+    const b = stage.getBoundingClientRect(), ray = new T.Raycaster(), f = fan(state.uomoNeroTargetId);
+    ray.setFromCamera({ x: ((ev.clientX - b.left) / b.width) * 2 - 1, y: 1 - ((ev.clientY - b.top) / b.height) * 2 }, cam);
+    const hit = ray.intersectObjects(f, false)[0];
+    if (!hit) return;
+    stage.classList.remove("drawing"); beep();
+    socket.emit("uomonero:draw", { index: f.indexOf(hit.object) });
+  });
   let seats = [], last = null, felt = null, home = null, sizeKey = "";
   function mount(game) {
     const want = $(game === "31" ? "felt31" : game === "uomo_nero" ? "feltUomoNero" : "feltScommessa");
@@ -119,44 +151,65 @@
   let tags = [], goal = null, look = null;
   const aim = V0(0, -0.2, 0.2);
   function V0(x, y, z) { return new T.Vector3(x, y, z); }
-  const gone = new Set(); let n3 = 0, seen31 = null, seenUn = null, seenTrick = null;
   const beep = () => { if (typeof playSound === "function") playSound("draw31", () => {}); };
-  function fly(card, from, to, red) {
-    const u = url(card), m = mesh(cardGeo, [cream, cream, face(u), face("/carte/bg.jpg"), cream, cream], scene);
-    if (red) mesh(new T.BoxGeometry(1, 0.02, 1.52), new T.MeshBasicMaterial({ color: 0xef4444 }), m, 0, -0.03);
-    m.position.copy(from);
-    m.userData = { pos: to, rot: new T.Euler(), t: 0, v: 0.016, start: from.clone(), r0: new T.Euler(), die: true };
-    live.set("x" + n3++, m);
-  }
   function events(s) {
-    const seatOf = (id) => id === s.yourId ? V(0, 0.6, rz - 0.2) : seats[s.players.findIndex((p) => p.id === id)];
+    const me = s.yourId, seatAt = (id) => id === me ? V(0, 0.6, rz - 0.2) : seats[s.players.findIndex((p) => p.id === id)];
     const a = s.lastAction31;
-    if (s.game === "31" && a?.drawnCard) {
-      const k = `${s.handNumber}-${a.playerId}-${url(a.drawnCard)}-${a.source}`, to = seatOf(a.playerId);
-      if (to && k !== seen31) {
-        seen31 = k; fly(a.source === "discard" || a.playerId === s.yourId ? a.drawnCard : null, a.source === "discard" ? discardAt : deckAt, to);
-        if (a.playerId !== s.yourId) beep();
-      }
+    if (s.game === "31" && a?.drawnCard && a.seq !== seen31) {
+      seen31 = a.seq;
+      const pid = a.playerId, mine = pid === me, fromPile = a.source === "discard";
+      const discard = () => {
+        let m;
+        if (mine) {
+          const slot = a.replacedSlot;
+          m = card(a.discardedCard, domPose((slot == null ? drawnRect : clickRect) || handRect()));
+          if (slot != null && drawnRect) toDom(card(a.drawnCard, domPose(drawnRect)), "#hand31", slot);
+        } else {
+          const f = fan(pid), i = a.replacedSlot == null ? f.length - 1 : Math.min(a.replacedSlot, f.length - 1);
+          m = f.splice(i, 1)[0] || card(null, deckPose()); setFace(m, a.discardedCard); busy.add(pid);
+        }
+        const old = disc; disc = null; discBusy = true; drawnFor = null;
+        move(m, discPose(), () => { drop(old); disc = m; discBusy = false; busy.delete(pid); last = null; });
+      };
+      const draw = (then) => {
+        let m = fromPile ? disc : null;
+        if (m) disc = null; else m = card(fromPile ? a.drawnCard : null, fromPile ? discPose() : deckPose());
+        drawnFor = pid;
+        if (mine) { setFace(m, a.drawnCard); drawnRect = toDom(m, "#drawn31", 0); return; }
+        const f = fan(pid); f.push(m); beep(); if (then) busy.add(pid);
+        move(m, layout[pid].pose(f.length - 1, f.length), then);
+      };
+      if (!a.discardedCard) draw(); else if (drawnFor === pid) discard(); else draw(discard);
     }
     const d = s.uomoNeroLastDraw;
     if (s.game === "uomo_nero" && d && d.seq !== seenUn) {
       seenUn = d.seq;
-      const from = seatOf(d.targetId), to = seatOf(d.drawerId), mine = d.targetId === s.yourId;
-      if (from && to) fly(mine || d.drawerId === s.yourId ? d.card : null, from, to, mine);
-      if (d.drawerId !== s.yourId) beep();
+      const from = d.targetId, to = d.drawerId;
+      let m = from === me ? card(d.card, domPose(handRect())) : fan(from).splice(d.targetIndex, 1)[0];
+      m = m || card(null, deckPose());
+      if (to === me) { setFace(m, d.card); toDom(m, "#unHandCards", d.destIndex); }
+      else {
+        const f = fan(to); f.push(m); busy.add(to); beep();
+        move(m, layout[to].pose(f.length - 1, f.length), () => { setFace(m, null); busy.delete(to); last = null; }, 0.018);
+      }
     }
-    if (s.game === "scommessa" && s.trickSeq !== seenTrick) {
+    if (s.game !== "scommessa") return;
+    (s.trickPlays || []).forEach((tp, i) => {
+      const key = url(tp.card), seat = seats[s.players.findIndex((p) => p.id === tp.playerId)];
+      if (!seat || trick.has(key) || taken.has(key)) return;
+      const m = tp.playerId === me ? card(tp.card, domPose(clickRect || handRect())) : fan(tp.playerId).pop() || card(tp.card, pose(seat));
+      setFace(m, tp.card); trick.set(key, m);
+      move(m, pose(V(seat.x * 0.42, 0.06 + i * 0.012, seat.z * 0.26 - 0.1), Q(0, (i - 1.5) * 0.09, 0)));
+    });
+    if (s.trickSeq !== seenTrick) {
       seenTrick = s.trickSeq;
-      const to = seatOf(s.lastTrickWinnerId);
-      if (to) setTimeout(() => live.forEach((m, key) => {
-        if (key[0] !== "t") return;
-        gone.add(key); live.delete(key); live.set("x" + n3++, m);
-        m.userData = { pos: to, rot: new T.Euler(Math.PI, 0, 0), t: 0, v: 0.022, start: m.position.clone(), r0: m.rotation.clone(), die: true };
-      }), 1100);
+      const to = seatAt(s.lastTrickWinnerId);
+      if (to) setTimeout(() => {
+        trick.forEach((m, key) => { taken.add(key); move(m, pose(to, Q(Math.PI, 0, 0), 0.6), () => drop(m)); });
+        trick.clear();
+      }, 1100);
     }
   }
-  const call = document.createElement("div"); call.id = "turnCall"; call.textContent = "Tocca a te"; document.body.append(call);
-  let lastTurn = "";
   function sync(s) {
     mount(s.game);
     const n = s.players.length, me = Math.max(0, s.players.findIndex((p) => p.id === s.yourId));
@@ -167,7 +220,14 @@
     const d = Math.max((rx + 1.1) / (0.364 * cam.aspect), (rz + 1) * 2.5);
     goal = V(0, d * 0.8, d * 0.62); look = V(0, -0.2, -0.6); cam.updateProjectionMatrix(); tags = [];
     buildTable(); figures.clear(); seats = [];
-    const seen = new Set(), grid = $("gamePlayers").children, colors = [0x1f4e8c, 0x8c2f39, 0x6b4c9a, 0x2f7d4f, 0xa86a1d, 0x2b6f77, 0x7a3b69, 0x50607a];
+    const hk = `${s.code}-${s.game}-${s.handNumber}`;
+    if (hk !== handKey) {
+      handKey = hk; [...all].forEach(drop); fans.clear(); trick.clear(); taken.clear(); busy.clear();
+      disc = null; discBusy = false; stackM = []; drawnFor = null;
+      seen31 = s.lastAction31?.seq; seenUn = s.uomoNeroLastDraw?.seq; seenTrick = s.trickSeq;
+    }
+    layout = {};
+    const grid = $("gamePlayers").children, colors = [0x1f4e8c, 0x8c2f39, 0x6b4c9a, 0x2f7d4f, 0xa86a1d, 0x2b6f77, 0x7a3b69, 0x50607a];
     labels.innerHTML = "";
     s.players.forEach((p, i) => {
       const a = Math.PI / 2 + ((i - me) * 2 * Math.PI) / n, cx = Math.cos(a), cz = Math.sin(a), mine = i === me;
@@ -175,6 +235,8 @@
       if (!mine) figure(cx * (rx + 0.75), cz * (rz + 0.75), colors[i % 8], p.eliminated, i);
       const tag = document.createElement("div"); tag.innerHTML = grid[i] ? grid[i].outerHTML : p.name; labels.append(tag);
       const card = tag.firstElementChild;
+      const rank = s.game === "uomo_nero" ? (s.uomoNeroRankings || []).indexOf(p.id) : -1;
+      if (card && rank >= 0) card.insertAdjacentHTML("beforeend", p.id === s.uomoNeroLoserId ? `<div class="score lost">Asso</div>` : `<div class="score">${rank + 1}°</div>`);
       const result = s.game === "31" && s.revealedHands?.find((r) => r.id === p.id);
       if (card && result) card.insertAdjacentHTML("beforeend", `<div class="score ${result.lostLife ? "lost" : ""}">${Number(result.score)} pt</div>`);
       if (card && s.game === "scommessa" && s.cardsPerHand > 1 && !p.eliminated) {
@@ -185,40 +247,38 @@
       }
       if (mine) tag.className = "me"; else tags.push([tag, V(seat.x, 1.9, seat.z)]);
       const open = s.revealedHands?.find((r) => r.id === p.id);
-      const head = s.game === "scommessa" && s.cardsPerHand === 1 && p.lives > 0 && s.phase !== "lobby";
-      if (head) {
-        const at = V(cx * (rx - 0.9), 0.08, cz * (rz - 0.9));
-        place(`e${s.handNumber}-${p.id}-${p.headCard ? url(p.headCard) : "back"}`, p.headCard, at, new T.Euler(), deckAt, seen);
-      } else if (open || !mine) {
-        const count = open ? open.cards.length : p.cardCount;
-        for (let k = 0; k < count; k++) {
-          const off = (k - (count - 1) / 2) * (open ? 0.6 : Math.min(0.3, 1.6 / count));
-          const at = V(cx * (rx - 0.55) - cz * off, 0.05 + k * 0.012, cz * (rz - 0.42) + cx * off);
-          place(`h${s.handNumber}-${p.id}-${k}-${open ? url(open.cards[k]) : "back"}`, open?.cards[k], at,
-            new T.Euler(0, open ? 0 : Math.atan2(cx, cz), 0), deckAt, seen);
-        }
-      }
+      const head = s.game === "scommessa" && s.cardsPerHand === 1 && p.lives > 0;
+      const cards = head ? [p.headCard || null] : open ? open.cards : mine ? [] : Array(p.cardCount).fill(null);
+      const spread = s.game === "uomo_nero" && s.uomoNeroSubPhase === "draw" && s.players[s.turnIndex]?.id === s.yourId && s.uomoNeroTargetId === p.id;
+      layout[p.id] = { cards, pose: (k, n) => {
+        const off = (k - (n - 1) / 2) * (open ? 0.6 : spread ? Math.min(0.62, 5 / n) : Math.min(0.3, 1.6 / n));
+        const inR = spread ? 1.2 : 0.55;
+        return pose(V(cx * (rx - inR) - cz * off, (spread ? 0.35 : 0.05) + k * 0.012, cz * (rz - inR * 0.8) + cx * off), Q(0, open || head ? 0 : Math.atan2(cx, cz), 0), spread ? 0.95 : 0.6);
+      } };
     });
-    const stack = s.game === "31" ? Math.ceil(s.deckCount / 2) : 0;
-    for (let i = 0; i < stack; i++) place("d" + i, null, V(s.game === "31" ? -0.65 : 0, 0.04 + i * 0.038, s.game === "31" ? 0 : -1.4), new T.Euler(), deckAt, seen);
-    if (s.game === "31" && s.discardTop) place("s" + url(s.discardTop), s.discardTop, V(0.65, 0.08, 0), new T.Euler(0, 0.12, 0), seats[s.players.findIndex((p) => p.id === s.lastAction31?.playerId)] || deckAt, seen);
-    (s.trickPlays || []).forEach((tp, i) => {
-      const seat = seats[s.players.findIndex((p) => p.id === tp.playerId)];
-      if (seat) place(`t${s.handNumber}-${url(tp.card)}`, tp.card, V(seat.x * 0.42, 0.06 + i * 0.012, seat.z * 0.26 - 0.1), new T.Euler(0, (i - 1.5) * 0.09, 0), seat, seen);
-    });
-    live.forEach((m, key) => { if (!seen.has(key) && !m.userData.die) { scene.remove(m); live.delete(key); } });
     events(s);
-    const turn = s.phase === "head_decision" ? !s.players[me]?.headChoice && s.players[me]?.lives > 0
-      : ["playing", "bidding"].includes(s.phase) && s.players[s.turnIndex]?.id === s.yourId;
-    document.body.classList.toggle("myturn", Boolean(turn));
-    const turnId = turn ? `${s.code}-${s.handNumber}-${s.phase}-${s.trickNumber}-${s.turnCountInHand}-${s.turnIndex}` : "";
-    if (turnId && turnId !== lastTurn) { call.classList.remove("go"); void call.offsetWidth; call.classList.add("go"); }
-    if (!turn) call.classList.remove("go");
-    lastTurn = turnId;
-    const is31 = s.game === "31", over = is31 && Boolean(s.revealedHands);
-    document.body.classList.toggle("g31", is31);
-    handsBtn.style.display = over ? "" : "none";
-    if (!over) { document.body.classList.remove("show-hands"); handsBtn.textContent = "Vedi mani"; }
+    if (drawnFor && !busy.size && s.players[s.turnIndex]?.id !== drawnFor) drawnFor = null;
+    for (const [id, f] of fans) if (!layout[id]) { f.forEach(drop); fans.delete(id); }
+    for (const p of s.players) {
+      if (busy.has(p.id)) continue;
+      const { cards, pose: at } = layout[p.id], f = fan(p.id);
+      const n = cards.length + (drawnFor === p.id && p.id !== s.yourId ? 1 : 0);
+      while (f.length > n) drop(f.pop());
+      while (f.length < n) f.push(card(cards[f.length], deckPose()));
+      f.forEach((m, k) => {
+        if (k < cards.length && m.userData.face !== url(cards[k])) setFace(m, cards[k]);
+        const to = at(k, n);
+        if (m.position.distanceTo(to.p) > 0.02 || Math.abs(m.scale.x - to.s) > 0.02) move(m, to);
+      });
+    }
+    const piles = s.game === "31" ? Math.ceil(s.deckCount / 2) : 0;
+    while (stackM.length > piles) drop(stackM.pop());
+    while (stackM.length < piles) stackM.push(card(null, pose(V(-0.65, 0.04 + stackM.length * 0.038, 0))));
+    if (s.game === "31" && !discBusy) {
+      if (!s.discardTop) { drop(disc); disc = null; }
+      else if (!disc) disc = card(s.discardTop, discPose());
+      else if (disc.userData.face !== url(s.discardTop)) setFace(disc, s.discardTop);
+    }
     const ti = s.players.findIndex((p) => p.id === s.uomoNeroTargetId);
     const drawing = s.game === "uomo_nero" && s.phase === "playing" && s.uomoNeroSubPhase === "draw" && s.players[s.turnIndex]?.id === s.yourId && seats[ti];
     stage.classList.toggle("drawing", Boolean(drawing));
@@ -248,21 +308,21 @@
       tag.style.left = Math.max(m, Math.min(100 - m, (v.x + 1) * 50)) + "%";
       tag.classList.toggle("far", y < 30); tag.style.top = y < 30 ? "4px" : y + "%";
     }
-    live.forEach((m, k) => {
+    movers.forEach((m) => {
       const u = m.userData;
-      u.t = Math.min(1, u.t + (u.v || 0.03));
-      const e = 1 - Math.pow(1 - u.t, 3);
-      m.position.lerpVectors(u.start, u.pos, e);
-      m.position.y += Math.sin(Math.PI * e) * Math.min(1.4, u.start.distanceTo(u.pos) * 0.35);
-      for (const ax of ["x", "y", "z"]) m.rotation[ax] = u.r0[ax] + (u.rot[ax] - u.r0[ax]) * e;
-      m.rotation.order = u.rot.order;
-      if (u.die && u.t === 1) { scene.remove(m); live.delete(k); }
+      u.t = Math.min(1, u.t + u.v);
+      const to = typeof u.to === "function" ? u.to() : u.to, e = u.t < 0.5 ? 4 * u.t ** 3 : 1 - (-2 * u.t + 2) ** 3 / 2;
+      m.position.lerpVectors(u.a.p, to.p, e);
+      m.position.y += Math.sin(Math.PI * e) * Math.min(0.8, u.a.p.distanceTo(to.p) * 0.2);
+      m.quaternion.copy(u.a.q).slerp(to.q, e);
+      m.scale.setScalar(u.a.s + (to.s - u.a.s) * e);
+      if (u.t === 1) { movers.delete(m); const done = u.done; u.done = null; done?.(); }
     });
     renderer.render(scene, cam);
   }
   const handsBtn = document.createElement("button");
   handsBtn.type = "button"; handsBtn.id = "handsBtn"; handsBtn.textContent = "Vedi mani"; handsBtn.style.display = "none";
-  handsBtn.onclick = () => { handsBtn.textContent = document.body.classList.toggle("show-hands") ? "Chiudi mani" : "Vedi mani"; };
+  handsBtn.onclick = () => { handsBtn.textContent = document.body.classList.toggle("show-hands") ? "Chiudi" : document.body.classList.contains("g31") ? "Vedi mani" : "Vedi resoconto"; };
   document.querySelector("#gameScreen > .row").append(handsBtn);
   document.body.insertAdjacentHTML("beforeend", '<div id="rot"><p>Ruota il telefono in orizzontale per giocare</p><button type="button">Gioca a schermo intero</button></div>');
   document.querySelector("#rot button").onclick = async () => {
