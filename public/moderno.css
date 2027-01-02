@@ -19,7 +19,7 @@ body.t3d #appTitle{display:none}
 body.t3d #gameScreen>.row:first-child{position:absolute;left:6px;top:4px;z-index:6;flex-direction:column;align-items:flex-start;gap:3px;max-width:135px}
 body.t3d .chip{font-size:10px;padding:2px 8px}
 body.t3d #turnBanner{position:absolute;left:6px;bottom:42px;z-index:6;max-width:130px;margin:0;padding:5px 10px;border-radius:12px;font-size:12px}
-body.t3d #hand31,body.t3d #handScommessa,body.t3d #unHandCards{position:absolute;left:50%;bottom:-2dvh;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:nowrap;justify-content:center;gap:4px;width:max-content;max-width:62%;padding:0;margin:0;perspective:600px}
+body.t3d #hand31,body.t3d #handScommessa,body.t3d #unHandCards{position:absolute;left:50%;bottom:-2dvh;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:nowrap;justify-content:center;gap:4px;width:max-content;max-width:54%;padding:0;margin:0;perspective:600px}
 body.t3d #hand31 .card-slot,body.t3d #handScommessa .card-slot,body.t3d #unHandCards .card-slot{flex:0 1 auto;min-width:0}
 body.t3d #hand31 .card-img,body.t3d #handScommessa .card-img,body.t3d #unHandCards .card-img{width:auto;max-width:none;height:min(27dvh,122px);transform:rotateX(24deg);transform-origin:50% 100%}
 body.t3d #table31 .muted,body.t3d #handScommessaWrap .muted,body.t3d #myHudScommessa,body.t3d #myHeadCard,body.t3d #unHandCards~*,body.t3d #tableUomoNero .panel strong{display:none!important}
@@ -74,3 +74,11 @@ body.t3d.g31.show-hands #nextRoundBtn{top:74%}
 body.t3d.myturn #turnBanner{background:#f0c766;color:#241706;font-weight:900;animation:turnPulse 1s ease-in-out infinite}
 body.t3d.myturn #hand31 .card-img,body.t3d.myturn #handScommessa .card-img{box-shadow:0 0 16px 3px rgba(255,214,110,.85)}
 @keyframes turnPulse{50%{box-shadow:0 0 22px 6px rgba(255,214,110,.8)}}
+.labels>div.far{transform:translate(-50%,0)}
+body.t3d .labels>.far .p-card,body.t3d .labels>.me .p-card{flex-direction:row;align-items:center;gap:8px;white-space:nowrap;min-width:0;padding:3px 10px}
+body.t3d .labels>.far .bet .num,body.t3d .labels>.me .bet .num{font-size:24px}
+.labels .un-mini-fan{display:none}
+.labels .score{font-size:24px;font-weight:900;line-height:1.1;color:#241706;background:#ffd76a;border-radius:10px;padding:0 10px}
+.labels .score.lost{background:#ff6b6b;color:#fff}
+body.t3d #turnBanner{bottom:38px}
+body.t3d #unShuffleBtn{bottom:78px;zoom:.7}
