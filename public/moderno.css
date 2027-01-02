@@ -1,0 +1,35 @@
+body{font-family:"Inter",system-ui,sans-serif}
+button:not(.ghost):not(.stepper-btn):not(.solitaire-stock-card):not(#fsBtn){border-radius:999px}
+input,select{border-radius:12px}
+.picker-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media (orientation:landscape){.picker-grid{grid-template-columns:repeat(4,1fr)}}
+.game-cover-card{position:relative;overflow:hidden;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:20px;aspect-ratio:3/4;box-shadow:0 14px 28px rgba(0,0,0,.45);transition:transform .25s ease}
+.game-cover-card:hover,.game-cover-card:active{transform:translateY(-5px)}
+.game-cover-img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;margin:0;border-radius:0}
+.game-cover-title,.game-cover-sub{position:absolute;left:14px;right:14px;z-index:1;text-align:left;text-shadow:0 2px 8px #000}
+.game-cover-title{bottom:30px;font-size:21px;font-weight:700}.game-cover-sub{bottom:11px;font-size:12px}
+.game-cover-card::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.9))}
+.panel{border-radius:18px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}
+.solitaire-board-wrap{perspective:1100px}.solitaire-board{transform:rotateX(16deg);transform-origin:50% 100%}
+body.t3d{padding:0;margin:0}
+body.t3d .shell{max-width:none;min-height:100dvh;border-radius:0;margin:0;padding:6px max(12px,env(safe-area-inset-right)) 70px max(12px,env(safe-area-inset-left))}
+body.t3d .topbar{margin:0;zoom:.65}
+body.t3d #gameScreen{gap:4px}
+body.t3d .chip{font-size:11px;padding:4px 10px}
+body.t3d #turnBanner{align-self:center;width:auto;padding:4px 18px;border-radius:999px;font-size:13px}
+body.t3d #stage3d{height:68dvh}
+body.t3d #hand31,body.t3d #handScommessa,body.t3d #unHandCards{justify-content:center;perspective:700px;position:relative;z-index:5}
+body.t3d #hand31 .card-img,body.t3d #handScommessa .card-img,body.t3d #unHandCards .card-img{width:auto;height:clamp(76px,23dvh,140px);transform:rotateX(22deg)}
+body.t3d #hand31,body.t3d #handScommessa{margin-top:-15dvh}
+body.t3d #hand31Label,body.t3d #table31 .muted{display:none}
+body.t3d #tableUomoNero .panel{background:none;border:0;padding:0}
+body.t3d #bidBar,body.t3d #headBar{position:fixed;left:50%;top:48%;transform:translate(-50%,-50%);z-index:20;background:rgba(6,20,17,.92);align-items:center;max-width:90vw}
+body.t3d #myHeadCard{display:none!important}
+body.t3d #nextRoundBtn{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:30;white-space:nowrap}
+.labels .p-card{border-radius:999px;display:flex;gap:10px;align-items:center;box-shadow:none;backdrop-filter:blur(8px)}
+#stage3d>#feltUomoNero #unTargetWrap{position:absolute;left:10%;right:10%;top:18%;opacity:0;pointer-events:none;transition:opacity .5s .4s}
+#stage3d.drawing #unTargetWrap{opacity:1!important;pointer-events:auto!important}
+#stage3d #unTargetWrap *{pointer-events:inherit}
+#stage3d #unTargetCards{justify-content:center;gap:6px}#stage3d #unTargetCards .card-img{width:52px;height:82px}
+#stage3d #unTargetWrap .field-row{justify-content:center;gap:12px}
+@media (orientation:portrait) and (max-width:700px){body.t3d::after{content:"Ruota il telefono in orizzontale per giocare";position:fixed;inset:0;z-index:2000;display:grid;place-items:center;text-align:center;padding:40px;font-size:22px;background:#071916;color:#e3bd6a}}
