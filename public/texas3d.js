@@ -6,7 +6,7 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true;
   const cv = renderer.domElement; cv.style.cssText = "position:fixed;left:0;top:0;pointer-events:none";
   document.body.prepend(cv);
-  document.head.insertAdjacentHTML("beforeend", "<style>#table,#mid{visibility:hidden}.seat:not(.me) .cards{display:none}.me .cards .card{--w:11vmin}#top,.seat,.bet,#bar{z-index:5}#game>.box{z-index:20}#bar>div{zoom:.82}</style>");
+  document.head.insertAdjacentHTML("beforeend", "<style>#table,#mid{visibility:hidden}.seat .cards{display:none}#top,.seat,.bet,#bar{z-index:5}#game>.box{z-index:20}</style>");
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, 0.1, 100);
   scene.add(new T.HemisphereLight(0xfff4dd, 0x10221c, 0.75));
   const sun = new T.DirectionalLight(0xffe6b0, 0.75);
@@ -79,7 +79,7 @@
   const V = (x, y, z) => new T.Vector3(x, y, z), loader = new T.TextureLoader(), cache = {};
   const tex = (u, dim) => cache[u + dim] || (cache[u + dim] = mat(dim ? 0x777777 : 0xffffff, { map: loader.load(u) }));
   const cream = mat(0xeadfc0), geo = new T.BoxGeometry(0.85, 0.014, 1.36), cards = new Map();
-  const url = (c) => `/carte/${c ? c.n + c.s : "bg"}.jpg`, deckAt = V(-1, 0.05, -1.35);
+  const url = (c) => `/carte/${c ? c.n + c.s : "bg"}.jpg`, deckAt = V(-0.8, 0.05, -1.05);
   let sizeKey = "", scenery = "", handKey = "", prevFrame = performance.now();
   function setup() {
     const w = innerWidth, h = innerHeight, tall = h > w, key = w + "x" + h;
@@ -96,7 +96,7 @@
     setup();
     const a = angle(i), cx = Math.cos(a), cz = Math.sin(a), me = s.players[i].id === s.you;
     const q = project(k < 1 ? V(cx * rx * 0.57, 0.1, cz * rz * 0.57) : V(cx * (rx + 0.6), 1.9, cz * (rz + 0.6)));
-    if (me && k === 1) return { x: 50, y: 78, dy: -1 };
+    if (me && k === 1) return { x: 14, y: 87, dy: -1 };
     if (me) q.y = Math.min(q.y, 60);
     return { x: Math.max(9, Math.min(91, q.x)), y: Math.max(12, q.y), dy: -cz };
   };
@@ -118,8 +118,67 @@
     Object.assign(d, { sig, t: 0, wait: performance.now() + (d.delay || 0), delay: 0, p0: m.position.clone(), q0: m.quaternion.clone(), s0: m.scale.x,
       p1: pos, q1: new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0)), s1: scale });
   }
+  // Fiches 3D: bianca a destra delle carte (quello che resta), dorata appena oltre (quello che hai puntato).
+  const disc = new T.CylinderGeometry(0.3, 0.3, 0.1, 40), faces = {};
+  function face(n, gold) {
+    const key = n + "-" + gold;
+    if (faces[key]) return faces[key];
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const g = c.getContext("2d"), dot = (r, color) => { g.fillStyle = color; g.beginPath(); g.arc(64, 64, r, 0, 7); g.fill(); };
+    dot(64, gold ? "#8a6414" : "#8f9aa3"); g.strokeStyle = gold ? "#fff3c4" : "#1f4e8c"; g.lineWidth = 12; g.setLineDash([16, 17]); g.beginPath(); g.arc(64, 64, 55, 0, 7); g.stroke();
+    dot(45, gold ? "#f0c14b" : "#fff"); g.fillStyle = "#111"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `900 ${String(n).length > 3 ? 32 : 46}px system-ui`; g.fillText(n, 64, 67);
+    const side = mat(gold ? 0xc9963f : 0xe8e8e8, { metalness: gold ? 0.5 : 0 });
+    return (faces[key] = [side, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }), side]);
+  }
+  function chip(key, n, gold, pos, start, delay, keep) {
+    let m = cards.get(key);
+    if (!m) { m = mesh(disc, face(n, gold), scene); m.rotation.y = Math.PI / 2; m.position.copy(start || pos); m.userData = {}; cards.set(key, m); }
+    m.material = face(n, gold); keep?.add(key);
+    const d = m.userData, sig = [pos.x, pos.y, pos.z].join();
+    if (d.sig !== sig) Object.assign(d, { sig, t: 0, wait: performance.now() + delay, p0: m.position.clone(), p1: pos, q0: m.quaternion.clone(), q1: m.quaternion.clone(), s0: 1, s1: 1 });
+    return m;
+  }
+  function places(i) {
+    const a = angle(i), cx = Math.cos(a), cz = Math.sin(a), me = s.players[i].id === s.you;
+    const card = V(cx * (rx - (me ? 0.9 : 0.75)), 0.06, cz * (rz - (me ? 1.15 : 0.6)));
+    const white = Math.abs(cz) > 0.5 ? card.clone().add(V(me ? 1.45 : 1.05, 0, 0)) : card.clone().add(V(0, 0, 0.95));
+    const gold = me ? V(0, 0.06, 0.74) : V(cx * (rx - 1.75), 0.06, cz * (rz - 1.5));
+    return { cx, cz, me, card, white, gold };
+  }
+  let paid = {}, paidHand = "", settled = 0;
+  function chips(keep) {
+    if (paidHand !== handKey) { paidHand = handKey; paid = {}; settled = 0; }
+    if (s.result && !settled) {
+      settled = performance.now() + 1900;
+      const won = {};
+      s.result.pots.forEach((q) => q.shares.forEach((w) => (won[w.id] = (won[w.id] || 0) + w.amount)));
+      // Le puntate si uniscono al centro e poi vanno al vincitore.
+      Object.entries(won).forEach(([id, n], k) => setTimeout(() => {
+        const i = s.players.findIndex((p) => p.id === id); if (i < 0) return;
+        const key = "w" + handKey + i, m = chip(key, n, true, places(i).white, V(0, 0.2, 0.9), 0);
+        setTimeout(() => { scene.remove(m); cards.delete(key); render(); }, 900);
+      }, 900 + k * 250));
+    }
+    s.players.forEach((p, i) => {
+      if (p.out) return;
+      const at = places(i), pending = s.result && performance.now() < settled - 100;
+      const won = s.result ? s.result.pots.reduce((t, q) => t + q.shares.reduce((u, w) => u + (w.id === p.id ? w.amount : 0), 0), 0) : 0;
+      chip("w" + i + "s", p.stack - (pending ? won : 0), false, at.white, null, 0, keep);
+      const before = paid[i] || 0;
+      if (s.result) { if (p.total && pending) chip("g" + i, p.total, true, V(i * 0.02, 0.06 + i * 0.03, 0.9), at.gold, 0, keep); }
+      else if (p.total) {
+        if (!before) chip("g" + i, p.total, true, at.gold, at.white, 0, keep);
+        else {
+          if (p.total > before) { const key = "a" + i + "-" + p.total, m = chip(key, p.total - before, true, at.gold.clone().setY(0.18), at.white, 0); setTimeout(() => { scene.remove(m); cards.delete(key); }, 800); }
+          chip("g" + i, p.total, true, at.gold, null, 0, keep);
+        }
+        paid[i] = p.total;
+      }
+    });
+  }
   function sync() {
     setup();
+    cv.style.display = s?.started ? "" : "none";
     const players = s?.started ? s.players : [];
     const sig = [sizeKey, s?.you, ...players.map((p) => p.id + p.out)].join();
     if (sig !== scenery) {
@@ -131,11 +190,17 @@
     if (hk !== handKey) { handKey = hk; cards.forEach((m) => scene.remove(m)); cards.clear(); }
     const keep = new Set();
     if (players.length) {
-      for (let k = 0; k < 26; k++) want("d" + k, null, V(deckAt.x, 0.02 + k * 0.012, deckAt.z), 0, 0.85, 0, false, keep);
-      for (let k = 0; k < s.burned; k++) want("x" + k, null, V(1 + k * 0.14, 0.03 + k * 0.016, -1.35), -0.2 + k * 0.15, 0.85, 0, false, keep);
-      s.board.forEach((c, k) => want("b" + k, c, V((k - 2) * 0.98, 0.05, 0.15), 0, 1.05, 500 + (k % 3) * 220, false, keep));
+      for (let k = 0; k < 20; k++) want("d" + k, null, V(deckAt.x, 0.02 + k * 0.012, deckAt.z), 0, 0.6, 0, false, keep);
+      for (let k = 0; k < s.burned; k++) want("x" + k, null, V(0.7 + k * 0.1, 0.03 + k * 0.016, -1.05), -0.2 + k * 0.15, 0.6, 0, false, keep);
+      s.board.forEach((c, k) => want("b" + k, c, V((k - 2) * 0.7, 0.05, -0.05), 0, 0.74, 500 + (k % 3) * 220, false, keep));
+      chips(keep);
       players.forEach((p, i) => {
-        if (p.id === s.you || p.out || !p.cards) return;
+        if (p.out || !p.cards) return;
+        if (p.id === s.you) {
+          const at = places(i).card;
+          (p.hole || []).forEach((c, k) => want(`h${i}-${k}`, c, V(at.x + (k - 0.5) * 1.15, 0.06 + k * 0.017, at.z + (p.folded ? -0.35 : 0)), p.folded ? (k ? -0.4 : 0.25) : 0, 1.08, k * 120, p.folded, keep));
+          return;
+        }
         const a = angle(i), cx = Math.cos(a), cz = Math.sin(a), yaw = Math.atan2(cx, cz), show = p.hole && s.result;
         for (let k = 0; k < 2; k++) {
           const inR = p.folded ? 1.5 : 0.75, off = (k - 0.5) * (p.folded ? 0.3 : show ? 0.75 : 0.5);
