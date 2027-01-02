@@ -1911,4 +1911,6 @@ io.on("connection", (socket) => {
   });
 });
 
+require("./texas").attach(io);
+
 server.listen(PORT, () => console.log(`Hub attivo su porta ${PORT}`));
