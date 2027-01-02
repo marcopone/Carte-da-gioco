@@ -46,8 +46,8 @@ body.t3d .labels>div.me{left:6px;bottom:4px;top:auto;transform:none}
 @media (orientation:portrait) and (max-width:700px){body.t3d #rot{display:flex}}
 body.t3d .fx-card{display:none}
 body.t3d.g31 #drawn31Wrap{left:50%;right:auto;bottom:28dvh;transform:translateX(-50%)}
-body.t3d.g31 #summaryBox{display:none}
-body.t3d.g31.show-hands #summaryBox{display:flex}
+body.t3d.g31 #summaryBox,body.t3d.gsc #summaryBox{display:none}
+body.t3d.show-hands #summaryBox{display:flex}
 h1{background:linear-gradient(#fff1c9,#d6a84f);-webkit-background-clip:text;background-clip:text;color:transparent}
 body:not(.t3d) .shell{background:linear-gradient(160deg,rgba(20,58,48,.96),rgba(6,20,17,.97));box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,230,170,.18)}
 body:not(.t3d) button:not(.ghost):not(.danger):not(.stepper-btn):not(.solitaire-stock-card):not(#fsBtn){background:linear-gradient(#f3d58d,#c9963f);color:#241706;border:0;font-weight:700;box-shadow:0 5px 14px rgba(0,0,0,.35)}
@@ -63,10 +63,10 @@ body.t3d .labels .p-card.bet{gap:1px;padding:3px 10px;text-align:center;min-widt
 body.t3d #handsBtn{margin-top:4px;display:inline-flex;align-items:center;gap:7px;padding:8px 16px;font-size:13px;font-weight:800;border:0;border-radius:999px;background:linear-gradient(#f6dc97,#c9963f);color:#241706;box-shadow:0 4px 0 #7d5a20,0 8px 16px rgba(0,0,0,.45)}
 body.t3d #handsBtn::before{content:"";width:16px;height:10px;border:2px solid currentColor;border-radius:50%;background:radial-gradient(circle,currentColor 2.5px,transparent 3px)}
 body.t3d #handsBtn[style*="none"]{display:none}
-body.t3d.g31.show-hands #summaryBox{flex-direction:column;gap:6px;padding:10px;top:6%;max-height:64%;border:1px solid rgba(227,189,106,.6);box-shadow:0 18px 40px rgba(0,0,0,.6)}
+body.t3d.show-hands #summaryBox{flex-direction:column;gap:6px;padding:10px;top:6%;max-height:64%;border:1px solid rgba(227,189,106,.6);box-shadow:0 18px 40px rgba(0,0,0,.6)}
 body.t3d #summaryBox .panel{flex:none;padding:6px 10px}
 body.t3d #summaryBox .card-img{width:auto;height:64px}
-body.t3d.g31.show-hands #nextRoundBtn{top:74%}
+body.t3d.show-hands #nextRoundBtn{top:74%}
 #stage3d #deck31 .card-img,#stage3d #discard31 .card-img{width:74px;height:112px}
 #turnCall{position:fixed;left:50%;top:42%;z-index:950;pointer-events:none;opacity:0;white-space:nowrap;padding:14px 44px;border-radius:999px;font:900 clamp(28px,9dvh,54px)/1 Georgia,serif;color:#241706;background:linear-gradient(#fff0bd,#dca943);box-shadow:0 0 0 4px rgba(255,240,189,.35),0 0 60px rgba(255,205,90,.75);transform:translate(-50%,-50%) scale(.5)}
 #turnCall.go{animation:turnCall 1.6s ease-out forwards}
@@ -82,3 +82,9 @@ body.t3d .labels>.far .bet .num,body.t3d .labels>.me .bet .num{font-size:24px}
 .labels .score.lost{background:#ff6b6b;color:#fff}
 body.t3d #turnBanner{bottom:38px}
 body.t3d #unShuffleBtn{bottom:78px;zoom:.7}
+body.t3d.gun #summaryBox{top:auto;bottom:34dvh;width:auto;background:none;border:0;overflow:visible}
+body.t3d.gun #summaryBox .field-row,body.t3d.gun #summaryBox strong{display:none}
+body.t3d.gun #summaryBox .panel{background:none;border:0;padding:0}
+body.t3d.gun #summaryBox:not(:has(#unNewGameBtn)){display:none}
+#stage3d #unTargetWrap{display:none!important}
+#stage3d.drawing canvas{cursor:pointer}
