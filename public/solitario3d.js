@@ -12,7 +12,7 @@
   const mat = (color, o) => new T.MeshStandardMaterial({ color, roughness: 0.7, ...o });
   function box(w, h, d, m, x, y, z) { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; }
   const wood = mat(0x4a1f14, { roughness: 0.35 }), gold = mat(0xe3bd6a, { metalness: 0.7, roughness: 0.3 });
-  const X = (col) => (col - 4.5) * 1.05, Z = (row) => -2.4 + row * 1.5, RX = (i) => (i - 1.5) * 1.3, RZ = -4.25;
+  const X = (col) => (col - 4.5) * 1.05, Z = (row) => -3.4 + row * 1.5, RX = (i) => (i - 1.5) * 1.3, RZ = 2.95;
   box(11.6, 0.5, 9.4, wood, 0, -0.35, -0.65); box(11, 0.1, 8.8, mat(0x0f6b49, { roughness: 1 }), 0, -0.08, -0.65);
   for (const sx of [-5.3, 5.3]) for (const sz of [-4.9, 3.6]) box(0.5, 2.6, 0.5, wood, sx, -1.8, sz);
   // Contorno dei quattro spazi per le carte iniziali.
@@ -62,23 +62,38 @@
     const hit = ray.intersectObjects([...slots, ...cards.values()], false)[0];
     if (!hit || !solitaire) return;
     // Conta il punto toccato sul tavolo, così vale sia per la carta sia per lo spazio vuoto.
-    const p = hit.point, col = Math.round(p.x / 1.05 + 4.5), row = Math.round((p.z + 2.4) / 1.5);
-    if (p.z < -3.2) { const i = Math.round(p.x / 1.3 + 1.5); if (i >= 0 && i < 4) solChooseInitial(i); return; }
+    const p = hit.point, col = Math.round(p.x / 1.05 + 4.5), row = Math.round((p.z + 3.4) / 1.5);
+    if (p.z > 2.1) { const i = Math.round(p.x / 1.3 + 1.5); if (i >= 0 && i < 4) solChooseInitial(i); return; }
     if (col < 0 || col > 9 || row < 0 || row > 3) return;
     const id = row * 10 + col;
     if (solitaire.phase === "chain") solPlaceAt(id);
     else if (solitaire.phase === "reveal") { if (solitaire.hidden.has(id)) solReveal(id); else solSelect(id); }
   });
+  // Comandi e punteggio sopra il tavolo; usano i tasti già presenti nel gioco.
+  const hud = document.createElement("div"); hud.id = "solHud";
+  hud.innerHTML = '<div class="bar"><b></b><span></span><button data-do="new">Nuova</button><button data-do="exit">Esci</button></div><button data-do="end">Calcola punteggio</button><div class="end"><strong></strong><p></p><button data-do="new">Nuova partita</button><button data-do="exit">Esci</button></div>';
+  document.body.append(hud);
+  const $ = (id) => document.getElementById(id), q = (s) => hud.querySelector(s);
+  hud.addEventListener("click", (e) => {
+    const what = e.target.dataset.do;
+    if (what) $({ new: "solitaireAgainBtn", exit: "solitaireHomeBtn", end: "solitaireFinishBtn" }[what]).click();
+  });
+  const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   let w = 0, h = 0;
   function loop() {
     requestAnimationFrame(loop);
     const on = scr.style.display !== "none" && typeof solitaire !== "undefined" && Boolean(solitaire);
     cv.style.display = on ? "block" : "none"; document.body.classList.toggle("sol", on);
+    hud.style.display = on ? "block" : "none";
     if (!on) return;
+    put(q("b"), $("solitaireMoves").textContent); put(q("span"), $("solitaireStatus").textContent);
+    q('[data-do="end"]').style.display = solitaire.phase !== "finished" && $("solitaireFinishBtn").style.display !== "none" ? "" : "none";
+    q(".end").style.display = solitaire.phase === "finished" ? "flex" : "none";
+    put(q(".end strong"), $("solitaireScore").textContent); put(q(".end p"), $("solitaireResultText").textContent);
     if (w !== innerWidth || h !== innerHeight) {
       w = innerWidth; h = innerHeight; r.setSize(w, h); cam.aspect = w / h;
       const d = Math.max(11.8, 6.2 / (0.364 * cam.aspect));
-      cam.position.set(0, d * 0.83, d * 0.56 - 0.6); cam.lookAt(0, 0, -0.75); cam.updateProjectionMatrix();
+      cam.position.set(0, d * 0.83, d * 0.56 - 0.2); cam.lookAt(0, 0, -0.25); cam.updateProjectionMatrix();
     }
     update();
     cards.forEach((m) => {
