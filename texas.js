@@ -80,17 +80,16 @@ function startHand(r) {
   r.hand++; r.deck = newDeck(); r.board = []; r.burned = 0; r.street = "preflop"; r.result = null;
   r.dealer = nextIndex(r, r.dealer, inGame);
   for (let k = 0; k < 2; k++) seated(r).forEach((p) => p.hole.push(r.deck.pop()));
-  r.current = 0; r.minRaise = r.sb ? r.sb * 2 : 1;
-  let first = r.dealer;
+  r.current = 0; r.minRaise = 1; r.blindStep = 0; r.sbi = r.bbi = -1;
   if (r.sb) {
-    const s = seated(r).length === 2 ? r.dealer : nextIndex(r, r.dealer, inGame);
-    const b = nextIndex(r, s, inGame);
-    pay(r, r.players[s], r.sb); pay(r, r.players[b], r.sb * 2);
-    r.players[s].said = "Piccolo buio"; r.players[b].said = "Grande buio";
-    r.current = r.sb * 2; first = b;
+    r.sbi = seated(r).length === 2 ? r.dealer : nextIndex(r, r.dealer, inGame);
+    r.bbi = nextIndex(r, r.sbi, inGame);
+    r.blindStep = 1; r.turn = r.sbi; r.pending = false;
+    return;
   }
-  advance(r, first);
+  advance(r, r.dealer);
 }
+const blindNeed = (r) => (r.blindStep === 1 ? 1 : r.current * 2 - r.players[r.turn].bet);
 // Dà il turno al prossimo che deve parlare; se non c'è nessuno chiude il giro.
 function advance(r, from) {
   if (live(r).length === 1) return finish(r);
@@ -108,13 +107,23 @@ function dealStreet(r) {
   for (let k = 0; k < n; k++) r.board.push(r.deck.pop());
   r.street = ["", "", "", "flop", "turn", "river"][r.board.length];
   r.players.forEach((p) => { p.bet = 0; p.acted = false; if (!p.allIn && !p.folded) p.said = ""; });
-  r.current = 0; r.minRaise = r.sb ? r.sb * 2 : 1;
+  r.current = 0; r.minRaise = 1;
   advance(r, r.dealer);
 }
 // amount = fiches aggiunte adesso.
 function act(r, i, type, amount = 0) {
   const p = r.players[i];
   if (r.turn !== i || r.result) return false;
+  if (r.blindStep) {
+    const x = type === "allin" ? p.stack : Math.floor(Number(amount));
+    if (!["raise", "allin"].includes(type) || !(x > 0) || x > p.stack || (x < blindNeed(r) && x < p.stack)) return false;
+    pay(r, p, x);
+    r.current = Math.max(r.current, p.bet);
+    p.said = `${r.blindStep === 1 ? "Piccolo" : "Grande"} buio ${x}`;
+    if (r.blindStep === 1) { r.blindStep = 2; r.turn = r.bbi; }
+    else { r.blindStep = 0; r.minRaise = r.current; advance(r, i); }
+    return true;
+  }
   const toCall = r.current - p.bet;
   if (type === "fold") { p.folded = true; p.said = "Lascia"; }
   else if (type === "check") { if (toCall > 0) return false; p.said = "Check"; }
@@ -177,6 +186,7 @@ function equity(hole, board, opponents, runs = 160) {
 }
 function botDecision(r, i) {
   const p = r.players[i], opp = live(r).length - 1;
+  if (r.blindStep) return ["raise", Math.min(p.stack, r.blindStep === 1 ? Math.max(1, Math.ceil((r.chips || 100) / 100)) : blindNeed(r))];
   const toCall = Math.min(r.current - p.bet, p.stack);
   const pot = r.players.reduce((s, o) => s + o.total, 0);
   // Chi punta forte di solito ha di più: la stima scende con il costo della chiamata.
@@ -205,9 +215,9 @@ function attach(io) {
   function view(r, id) {
     const show = r.result?.showdown;
     return {
-      code: r.code, you: id, left: r.deadline ? r.deadline - Date.now() : 0, host: r.host, started: r.started, hand: r.hand, street: r.street, board: r.board, burned: r.burned,
+      code: r.code, you: id, sbi: r.sbi, bbi: r.bbi, need: r.blindStep && r.turn >= 0 ? blindNeed(r) : 0, cfg: { bots: r.players.filter((p) => p.bot).length, chips: r.chips, pct: r.pct, blinds: Boolean(r.sb), timer: Boolean(r.timerSec), sec: r.timerSec || 30 }, left: r.deadline ? r.deadline - Date.now() : 0, host: r.host, started: r.started, hand: r.hand, street: r.street, board: r.board, burned: r.burned,
       dealer: r.dealer, turn: r.turn, current: r.current, minRaise: r.minRaise, sb: r.sb, pct: r.pct, target: r.target, winner: r.winner, result: r.result,
-      players: r.players.map((p) => ({ id: p.id, name: p.name, stack: p.stack, bet: p.bet, total: p.total, folded: p.folded, allIn: p.allIn, acted: p.acted, out: p.out, said: p.said, cards: p.hole?.length || 0,
+      players: r.players.map((p) => ({ bot: p.bot, id: p.id, name: p.name, stack: p.stack, bet: p.bet, total: p.total, folded: p.folded, allIn: p.allIn, acted: p.acted, out: p.out, said: p.said, cards: p.hole?.length || 0,
         hole: p.id === id || (show && !p.folded) ? p.hole : null }))
     };
   }
@@ -221,7 +231,7 @@ function attach(io) {
     const later = (ms, fn) => (r.timer = setTimeout(() => { fn(); loop(r); }, ms));
     if (r.result) later(r.players.some((p) => !p.bot && p.stack > 0) ? 12000 : 4000, () => startHand(r));
     else if (r.pending) later(1700, () => dealStreet(r));
-    else if (r.deadline) later(r.timerSec * 1000, () => act(r, r.turn, r.current > r.players[r.turn].bet ? "fold" : "check"));
+    else if (r.deadline) later(r.timerSec * 1000, () => (r.blindStep ? act(r, r.turn, "raise", Math.min(r.players[r.turn].stack, blindNeed(r))) : act(r, r.turn, r.current > r.players[r.turn].bet ? "fold" : "check")));
     else if (r.players[r.turn].bot) later(2300, () => {
       const [type, x] = botDecision(r, r.turn);
       if (!act(r, r.turn, type, x)) act(r, r.turn, r.current > r.players[r.turn].bet ? "call" : "check");
@@ -246,7 +256,7 @@ function attach(io) {
       let code;
       do code = Math.random().toString(36).slice(2, 6).toUpperCase(); while (rooms.has(code));
       const bots = int(o.bots, 0, 7, 0);
-      const r = { code, timerSec: o.timer ? int(o.sec, 5, 180, 30) : 0, host: socket.id, chips: int(o.chips, 1, 100000, 100), pct: o.lastMan ? 100 : int(o.pct, 5, 100, 90), sb: o.blinds ? int(o.sb, 1, 50000, 1) : 0, hand: 0, board: [], burned: 0, dealer: -1, turn: -1, started: false, result: null, winner: null,
+      const r = { code, timerSec: o.timer ? int(o.sec, 5, 180, 30) : 0, host: socket.id, chips: int(o.chips, 1, 100000, 100), pct: o.lastMan ? 100 : int(o.pct, 5, 100, 90), sb: o.blinds ? 1 : 0, hand: 0, board: [], burned: 0, dealer: -1, turn: -1, started: false, result: null, winner: null,
         players: [player(socket.id, String(o.name || "Giocatore").slice(0, 16), false), ...BOT_NAMES.slice(0, bots).map((n, i) => player("bot" + i, n, true))] };
       rooms.set(code, r); socket.data.tx = code; send(r);
     });
@@ -254,6 +264,18 @@ function attach(io) {
       const r = rooms.get(String(code || "").toUpperCase());
       if (!r || r.started || r.players.length >= 8) return socket.emit("tx:error", "Partita non trovata, piena o già iniziata.");
       leave(); r.players.push(player(socket.id, String(name || "Giocatore").slice(0, 16), false)); socket.data.tx = r.code; send(r);
+    });
+    socket.on("tx:edit", (o = {}) => {
+      const r = mine();
+      if (!r || r.host !== socket.id || r.started) return;
+      Object.assign(r, { chips: int(o.chips, 1, 100000, 100), pct: o.lastMan ? 100 : int(o.pct, 5, 100, 80), sb: o.blinds ? 1 : 0, timerSec: o.timer ? int(o.sec, 5, 180, 30) : 0 });
+      const humans = r.players.filter((p) => !p.bot), bots = Math.min(8 - humans.length, int(o.bots, 0, 7, 0));
+      r.players = [...humans, ...BOT_NAMES.slice(0, bots).map((n, i) => player("bot" + i, n, true))];
+      send(r);
+    });
+    socket.on("tx:host", (id) => {
+      const r = mine();
+      if (r && r.host === socket.id && r.players.some((p) => p.id === id && !p.bot)) { r.host = id; send(r); }
     });
     socket.on("tx:start", () => {
       const r = mine();
