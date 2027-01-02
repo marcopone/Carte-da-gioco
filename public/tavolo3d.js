@@ -57,15 +57,16 @@
   }
   const loader = new T.TextureLoader(), cache = {};
   const face = (url) => cache[url] || (cache[url] = mat(0xffffff, { map: loader.load(url) }));
-  const cream = mat(0xeadfc0), cardGeo = new T.BoxGeometry(0.85, 0.035, 1.36);
+  const cream = mat(0xeadfc0), cardGeo = new T.BoxGeometry(0.85, 0.055, 1.36);
   const url = (c) => c ? `/carte/${c.fileCode || c.num}${SUIT_FILE[c.suit] || "d"}.jpg` : "/carte/bg.jpg";
   const V = (x, y, z) => new T.Vector3(x, y, z), deckAt = V(-0.65, 0.05, 0), discardAt = V(0.65, 0.05, 0);
   // Ogni carta è un unico oggetto: si sposta da dove si trova a dove deve arrivare.
   const all = new Set(), movers = new Set(), fans = new Map(), trick = new Map(), taken = new Set(), busy = new Set();
-  let disc = null, discBusy = false, stackM = [], layout = {}, handKey = "", seen31, seenUn, seenTrick, drawnFor = null, clickRect = null, drawnRect = null;
+  let pile = [], counts = {}, prevDeck = null, mixing = false, holdUntil = 0, heldGoal = null, heldLook = null, flying = 0, prevFrame = performance.now(), stackM = [], layout = {}, handKey = "", seen31, seenUn, seenTrick, drawnFor = null, clickRect = null, drawnRect = null;
+  const TH = 0.057;
   const Q = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z, "YXZ"));
   const pose = (p, q = Q(0, 0, 0), s = 1.15) => ({ p, q, s });
-  const deckPose = () => pose(deckAt.clone().setY(0.6)), discPose = () => pose(discardAt.clone().setY(0.08), Q(0, 0.12, 0));
+  const deckPose = () => pose(deckAt.clone().setY(0.6)), discPose = (i = pile.length) => pose(V(state?.game === "uomo_nero" ? 0 : 0.65, 0.04 + i * TH, 0), Q(0, state?.game === "uomo_nero" ? ((i * 37) % 11 - 5) * 0.07 : 0.06, 0));
   function setFace(m, c) { m.userData.face = url(c); m.material = [cream, cream, face(url(c)), face("/carte/bg.jpg"), cream, cream]; }
   function card(c, at) {
     const m = mesh(cardGeo, cream, scene); setFace(m, c);
@@ -93,7 +94,7 @@
     return r;
   }
   document.addEventListener("pointerdown", (ev) => {
-    const slot = ev.target.closest?.("#hand31 .card-img, #drawn31 .card-img, #handScommessa .card-img, #handScommessa .card-slot");
+    const slot = ev.target.closest?.("#hand31 .card-img, #drawn31 .card-img, #handScommessa .card-img, #handScommessa .card-slot, #unHandCards .card-img");
     if (slot) clickRect = slot.getBoundingClientRect();
   }, true);
   renderer.domElement.addEventListener("click", (ev) => {
@@ -159,6 +160,35 @@
     if (!f) { if (color == null) return; f = m.userData.frame = new T.Mesh(new T.BoxGeometry(1.06, 0.02, 1.56), new T.MeshBasicMaterial()); f.position.y = -0.012; m.add(f); }
     f.visible = color != null; if (color != null) f.material.color.setHex(color);
   }
+  // Mazzo finito: la carta in cima resta da parte, il resto si capovolge e torna mazzo.
+  function remix(s) {
+    const top = pile.pop(), rest = pile.splice(0);
+    if (!top || !rest.length) { if (top) pile.push(top); return; }
+    mixing = true;
+    if (s.lastSoundCue !== "reshuffle" && typeof playSound === "function") playSound("reshuffle", () => {});
+    move(top, pose(V(1.9, 0.06, 0)), undefined, 0.04);
+    setTimeout(() => rest.forEach((m, i) => move(m, pose(V(-0.65, 0.04 + i * TH, 0), Q(0, 0, Math.PI)), undefined, 0.014)), 400);
+    setTimeout(() => move(top, discPose(0), () => { rest.forEach(drop); pile.unshift(top); mixing = false; last = null; }, 0.03), 1900);
+  }
+  // Uomo Nero: coppie e Assi scartati volano dalla mano alla pila centrale, girandosi.
+  function pairs(s) {
+    const d = s.uomoNeroLastDraw, fresh = d && d.seq !== counts.seq, cards = s.discardPile || [];
+    let next = counts.total ?? cards.length, at = 0;
+    for (const p of s.players) {
+      if (counts[p.id] === undefined) continue;
+      let lost = counts[p.id] - p.cardCount + (fresh && d.drawerId === p.id ? 1 : 0) - (fresh && d.targetId === p.id ? 1 : 0);
+      for (; lost > 0 && next < cards.length; lost--, next++, at++) {
+        const c = cards[next], mine = p.id === s.yourId, f = fan(p.id);
+        let i = f.length - 1; while (i >= 0 && movers.has(f[i])) i--;
+        const m = !mine && i >= 0 ? f.splice(i, 1)[0] : card(c, mine ? domPose(clickRect || handRect()) : deckPose());
+        setFace(m, c); if (!mine) m.quaternion.multiply(Q(0, 0, Math.PI));
+        const slot = next; flying++; beep();
+        setTimeout(() => move(m, discPose(slot), () => { pile.push(m); flying--; last = null; }, 0.018), at * 180);
+      }
+    }
+    counts = { seq: d?.seq, total: cards.length };
+    s.players.forEach((p) => { counts[p.id] = p.cardCount; });
+  }
   function events(s) {
     const me = s.yourId, seatAt = (id) => id === me ? V(0, 0.6, rz - 0.2) : seats[s.players.findIndex((p) => p.id === id)];
     const a = s.lastAction31;
@@ -175,18 +205,19 @@
           const f = fan(pid), i = a.replacedSlot == null ? f.length - 1 : Math.min(a.replacedSlot, f.length - 1);
           m = f.splice(i, 1)[0] || card(null, deckPose()); setFace(m, a.discardedCard); busy.add(pid);
         }
-        const old = disc; disc = null; discBusy = true; drawnFor = null;
-        move(m, discPose(), () => { drop(old); disc = m; discBusy = false; busy.delete(pid); last = null; });
+        drawnFor = null;
+        move(m, discPose(), () => { pile.push(m); flying--; busy.delete(pid); last = null; });
       };
       const draw = (then) => {
-        let m = fromPile ? disc : null;
-        if (m) disc = null; else m = card(fromPile ? a.drawnCard : null, fromPile ? discPose() : deckPose());
+        let m = fromPile ? pile.pop() : null;
+        if (m) setFace(m, a.drawnCard); else m = card(fromPile ? a.drawnCard : null, fromPile ? discPose() : deckPose());
         drawnFor = pid;
-        if (then) discBusy = true;
         if (mine) { setFace(m, a.drawnCard); drawnRect = toDom(m, "#drawn31", 0); return; }
         const f = fan(pid); f.push(m); beep(); if (then) busy.add(pid);
         move(m, layout[pid].pose(f.length - 1, f.length), then);
       };
+      // Finché uno scarto è in volo, la pila non si ridisegna.
+      if (a.discardedCard) flying++;
       if (!a.discardedCard) draw(); else if (drawnFor === pid) discard(); else draw(discard);
     }
     const d = s.uomoNeroLastDraw;
@@ -205,8 +236,9 @@
         setFace(m, d.card); m.quaternion.multiply(Q(0, 0, Math.PI));
         const b = stage.getBoundingClientRect(), slot = document.querySelectorAll("#unHandCards .card-img")[d.destIndex];
         if (slot) slot.style.visibility = "hidden";
-        move(m, domPose({ left: b.left + b.width / 2 - 50, top: b.top + b.height * 0.2, width: 100, height: 157 }),
-          () => setTimeout(() => toDom(m, "#unHandCards", d.destIndex), 900), 0.022);
+        const front = { left: b.left + b.width / 2 - 50, top: b.top + b.height * 0.2, width: 100, height: 157 };
+        holdUntil = performance.now() + 2000; setTimeout(() => { last = null; }, 2050);
+        move(m, () => domPose(front), () => setTimeout(() => toDom(m, "#unHandCards", d.destIndex), 1200), 0.025);
       }
       else {
         const f = fan(to); f.push(m); busy.add(to); beep();
@@ -240,12 +272,13 @@
     const w = stage.clientWidth, h = stage.clientHeight;
     renderer.setSize(w, h, false); cam.aspect = w / h;
     const d = Math.max((rx + 1.1) / (0.364 * cam.aspect), (rz + 1) * 2.5);
-    goal = V(0, d * 0.8, d * 0.62); look = V(0, -0.2, -0.6); cam.updateProjectionMatrix(); tags = [];
+    goal = V(0, d * 0.8, d * 0.62); look = V(0, -0.2, -0.6);
+    if (performance.now() < holdUntil && heldGoal) { goal = heldGoal; look = heldLook; } cam.updateProjectionMatrix(); tags = [];
     buildTable(); figures.clear(); seats = [];
     const hk = `${s.code}-${s.game}-${s.handNumber}`;
     if (hk !== handKey) {
       handKey = hk; [...all].forEach(drop); fans.clear(); trick.clear(); taken.clear(); busy.clear();
-      disc = null; discBusy = false; stackM = []; drawnFor = null;
+      pile = []; flying = 0; mixing = false; prevDeck = null; counts = {}; stackM = []; drawnFor = null;
       seen31 = s.lastAction31?.seq; seenUn = s.uomoNeroLastDraw?.seq; seenTrick = s.trickSeq;
     }
     const headDone = s.game === "scommessa" && s.scommessaSummary?.mode === "head";
@@ -296,10 +329,14 @@
         }
         const off = (k - (n - 1) / 2) * (open ? 0.6 : Math.min(0.3, 1.6 / n));
         const inR = head ? 1.1 : 0.55;
-        return pose(V(cx * (rx - inR) - cz * off, 0.05 + k * 0.012, cz * (rz - inR * 0.8) + cx * off), Q(0, open || head ? 0 : Math.atan2(cx, cz), 0), head ? 1.15 : 0.6);
+        return pose(V(cx * (rx - inR) - cz * off, 0.05 + k * 0.012, cz * (rz - inR * 0.8) + cx * off), Q(0, head ? 0 : Math.atan2(cx, cz), 0), head ? 1.15 : 0.6);
       } };
     });
+    if (s.game === "31" && prevDeck !== null && s.deckCount > prevDeck) remix(s);
+    prevDeck = s.deckCount;
     events(s);
+    if (s.game === "uomo_nero") pairs(s);
+    document.body.classList.toggle("reveal31", s.game === "31" && Boolean(s.revealedHands));
     const is31 = s.game === "31", over = Boolean(is31 ? s.revealedHands : s.game === "scommessa" && s.scommessaSummary);
     document.body.classList.toggle("g31", is31);
     document.body.classList.toggle("gsc", s.game === "scommessa");
@@ -321,7 +358,10 @@
       const { cards, pose: at } = layout[p.id], f = fan(p.id);
       const n = cards.length + (drawnFor === p.id && p.id !== s.yourId ? 1 : 0);
       while (f.length > n) drop(f.pop());
-      while (f.length < n) f.push(card(cards[f.length], deckPose()));
+      while (f.length < n) {
+        const own = s.game === "31" && p.id === s.yourId && document.querySelectorAll("#hand31 .card-img")[f.length];
+        f.push(card(cards[f.length], own ? domPose(own.getBoundingClientRect()) : deckPose()));
+      }
       f.forEach((m, k) => {
         const to = at(k, n), turnUp = k < cards.length && m.userData.face !== url(cards[k]);
         if (turnUp) {
@@ -331,16 +371,22 @@
         }
         const row = s.game === "scommessa" && shown() && s.scommessaSummary.rows.find((r) => r.id === p.id);
         frame(m, row ? (row.lost ? 0xef4444 : 0x22c55e) : null);
-        if (m.position.distanceTo(to.p) > 0.02 || Math.abs(m.scale.x - to.s) > 0.02) move(m, to);
+        if (m.position.distanceTo(to.p) > 0.02 || m.quaternion.angleTo(to.q) > 0.05 || Math.abs(m.scale.x - to.s) > 0.02) move(m, to);
       });
     }
-    const piles = s.game === "31" ? Math.ceil(s.deckCount / 2) : 0;
-    while (stackM.length > piles) drop(stackM.pop());
-    while (stackM.length < piles) stackM.push(card(null, pose(V(-0.65, 0.04 + stackM.length * 0.038, 0))));
-    if (s.game === "31" && !discBusy) {
-      if (!s.discardTop) { drop(disc); disc = null; }
-      else if (!disc) disc = card(s.discardTop, discPose());
-      else if (disc.userData.face !== url(s.discardTop)) setFace(disc, s.discardTop);
+    const deckN = s.game === "31" && !mixing ? s.deckCount : s.game === "31" ? stackM.length : 0;
+    while (stackM.length > deckN) drop(stackM.pop());
+    while (stackM.length < deckN) stackM.push(card(null, pose(V(-0.65, 0.04 + stackM.length * TH, 0))));
+    if (!flying && !mixing && s.game !== "scommessa") {
+      const want = s.discardTop ? s.discardCount : 0;
+      while (pile.length > want) drop(pile.shift());
+      while (pile.length < want) pile.unshift(card(s.discardTop, discPose(0)));
+      pile.forEach((m, i) => {
+        const c = s.discardPile ? s.discardPile[i] : i === want - 1 ? s.discardTop : null;
+        if (c && m.userData.face !== url(c)) setFace(m, c);
+        const to = discPose(i);
+        if (!movers.has(m) && m.position.distanceTo(to.p) > 0.02) { m.position.copy(to.p); m.quaternion.copy(to.q); m.scale.setScalar(to.s); }
+      });
     }
     const ti = s.players.findIndex((p) => p.id === s.uomoNeroTargetId);
     const drawing = s.game === "uomo_nero" && s.phase === "playing" && s.uomoNeroSubPhase === "draw" && s.players[s.turnIndex]?.id === s.yourId && seats[ti];
@@ -349,6 +395,7 @@
     if (zoom) {
       const a = Math.PI / 2 + ((ti - me) * 2 * Math.PI) / n, t = V(Math.cos(a) * (rx - 1.6), 0, Math.sin(a) * (rz - 1.3));
       look = t; goal = t.clone().addScaledVector(t.clone().normalize(), -2.4).setY(6);
+      heldGoal = goal; heldLook = look;
     }
   }
   const jolly = document.createElement("div"); jolly.id = "jolly3d"; jolly.style.display = "none"; stage.append(jolly);
@@ -384,9 +431,10 @@
       tag.style.left = Math.max(m, Math.min(100 - m, (v.x + 1) * 50)) + "%";
       tag.classList.toggle("far", y < 30); tag.style.top = y < 30 ? "4px" : y + "%";
     }
+    const now = performance.now(), frames = Math.min(6, (now - prevFrame) / 16.7); prevFrame = now;
     movers.forEach((m) => {
       const u = m.userData;
-      u.t = Math.min(1, u.t + u.v);
+      u.t = Math.min(1, u.t + u.v * frames);
       const to = typeof u.to === "function" ? u.to() : u.to, e = u.t < 0.5 ? 4 * u.t ** 3 : 1 - (-2 * u.t + 2) ** 3 / 2;
       m.position.lerpVectors(u.a.p, to.p, e);
       m.position.y += Math.sin(Math.PI * e) * Math.min(0.8, u.a.p.distanceTo(to.p) * 0.2);
