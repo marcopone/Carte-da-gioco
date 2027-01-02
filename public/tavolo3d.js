@@ -187,7 +187,13 @@
       const from = d.targetId, to = d.drawerId;
       let m = from === me ? card(d.card, domPose(handRect())) : fan(from).splice(d.targetIndex, 1)[0];
       m = m || card(null, deckPose());
-      if (to === me) { setFace(m, d.card); toDom(m, "#unHandCards", d.destIndex); }
+      if (to === me) {
+        setFace(m, d.card); m.quaternion.multiply(Q(0, 0, Math.PI));
+        const b = stage.getBoundingClientRect(), slot = document.querySelectorAll("#unHandCards .card-img")[d.destIndex];
+        if (slot) slot.style.visibility = "hidden";
+        move(m, domPose({ left: b.left + b.width / 2 - 50, top: b.top + b.height * 0.2, width: 100, height: 157 }),
+          () => setTimeout(() => toDom(m, "#unHandCards", d.destIndex), 900), 0.022);
+      }
       else {
         const f = fan(to); f.push(m); busy.add(to); beep();
         move(m, layout[to].pose(f.length - 1, f.length), () => { setFace(m, null); busy.delete(to); last = null; }, 0.018);
@@ -251,6 +257,11 @@
       const cards = head ? [p.headCard || null] : open ? open.cards : mine ? [] : Array(p.cardCount).fill(null);
       const spread = s.game === "uomo_nero" && s.uomoNeroSubPhase === "draw" && s.players[s.turnIndex]?.id === s.yourId && s.uomoNeroTargetId === p.id;
       layout[p.id] = { cards, pose: (k, n) => {
+        if (spread) {
+          const b = stage.getBoundingClientRect(), cols = Math.min(n, 8), rows = Math.ceil(n / cols), row = Math.floor(k / cols);
+          const w = Math.min(64, (b.width * 0.74) / cols, (b.height * 0.56) / rows / 1.57), inRow = row === rows - 1 ? n - row * cols : cols;
+          return domPose({ left: b.left + b.width / 2 + (k % cols - (inRow - 1) / 2) * (w + 12) - w / 2, top: b.top + b.height * 0.45 + (row - (rows - 1) / 2) * (w * 1.57 + 10) - w * 0.78, width: w, height: w * 1.57 });
+        }
         const off = (k - (n - 1) / 2) * (open ? 0.6 : spread ? Math.min(0.62, 5 / n) : Math.min(0.3, 1.6 / n));
         const inR = spread ? 1.2 : 0.55;
         return pose(V(cx * (rx - inR) - cz * off, (spread ? 0.35 : 0.05) + k * 0.012, cz * (rz - inR * 0.8) + cx * off), Q(0, open || head ? 0 : Math.atan2(cx, cz), 0), spread ? 0.95 : 0.6);
@@ -282,18 +293,15 @@
     const ti = s.players.findIndex((p) => p.id === s.uomoNeroTargetId);
     const drawing = s.game === "uomo_nero" && s.phase === "playing" && s.uomoNeroSubPhase === "draw" && s.players[s.turnIndex]?.id === s.yourId && seats[ti];
     stage.classList.toggle("drawing", Boolean(drawing));
-    if (drawing) {
-      const t = seats[ti].clone().multiplyScalar(0.7), dir = t.clone().setY(0).normalize();
-      look = t; goal = t.clone().addScaledVector(dir, -2.2).setY(5);
-    }
   }
+  const jolly = document.createElement("div"); jolly.id = "jolly3d"; jolly.style.display = "none"; stage.append(jolly);
   function loop() {
     requestAnimationFrame(loop);
     const s = typeof state !== "undefined" ? state : null;
     const on = Boolean(s && ["31", "scommessa", "uomo_nero"].includes(s.game) && $("gameScreen").style.display !== "none");
     stage.style.display = on ? "block" : "none";
     document.body.classList.toggle("t3d", on);
-    if (!on) { last = null; lastTurn = ""; call.classList.remove("go"); document.body.classList.remove("myturn"); return; }
+    if (!on) { $("summaryBox").style.display = ""; last = null; lastTurn = ""; call.classList.remove("go"); document.body.classList.remove("myturn"); return; }
     const key = stage.clientWidth + "x" + stage.clientHeight;
     if (s !== last || key !== sizeKey) { last = s; sizeKey = key; sync(s); }
     cam.position.lerp(goal, 0.07); aim.lerp(look, 0.07); cam.lookAt(aim); cam.updateMatrixWorld();
@@ -302,6 +310,17 @@
       const v = at.clone().project(cam), box = $(id);
       box.style.left = (v.x + 1) * 50 + "%"; box.style.top = (1 - v.y) * 50 + "%";
     }
+    const jp = s.game === "scommessa" && (s.trickPlays || []).find((t) => t.isJolly), jm = jp && trick.get(url(jp.card));
+    jolly.style.display = jm ? "" : "none";
+    if (jm) {
+      const v = jm.position.clone().project(cam);
+      jolly.style.left = (v.x + 1) * 50 + "%"; jolly.style.top = (1 - v.y) * 50 + "%";
+      jolly.className = jp.mode === "min" ? "min" : "";
+      jolly.textContent = jp.mode === "min" ? "▼ Jolly MINIMO" : "▲ Jolly MASSIMO";
+    }
+    // Il resoconto si apre solo a richiesta (a Uomo Nero resta il tasto Nuova partita).
+    const keep = document.body.classList.contains("show-hands") || (s.game === "uomo_nero" && $("unNewGameBtn"));
+    $("summaryBox").style.display = keep ? "" : "none";
     for (const [tag, at] of tags) {
       const v = at.clone().project(cam);
       const y = (1 - v.y) * 50, m = y < 30 ? 27 : 9;
