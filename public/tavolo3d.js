@@ -59,7 +59,7 @@
     if (!m) {
       const u = url(card);
       m = mesh(cardGeo, [cream, cream, face(u), face("/carte/bg.jpg"), cream, cream], scene);
-      m.position.copy(from); if (key[0] === "h") m.scale.setScalar(0.72); live.set(key, m);
+      m.position.copy(from); m.scale.setScalar(key[0] === "h" ? 0.7 : "ts".includes(key[0]) ? 1.25 : 1); live.set(key, m);
     }
     m.userData = { pos, rot, t: 0, start: m.position.clone(), r0: m.rotation.clone() };
   }
@@ -96,11 +96,11 @@
     mount(s.game);
     const n = s.players.length, me = Math.max(0, s.players.findIndex((p) => p.id === s.yourId));
     const wide = true;
-    rx = wide ? 5 : 3; rz = 2.9;
+    rx = wide ? 4.5 : 3; rz = 2.6;
     const w = stage.clientWidth, h = stage.clientHeight;
     renderer.setSize(w, h, false); cam.aspect = w / h;
-    const d = Math.max((rx + 1.1) / (0.364 * cam.aspect), (rz + 1) * 2.4);
-    goal = V(0, d * 0.76, d * 0.66); look = V(0, -0.2, 0.3); cam.updateProjectionMatrix(); tags = [];
+    const d = Math.max((rx + 1.1) / (0.364 * cam.aspect), (rz + 1) * 2.05);
+    goal = V(0, d * 0.82, d * 0.6 + 0.7); look = V(0, -0.2, 0.75); cam.updateProjectionMatrix(); tags = [];
     buildTable(); figures.clear(); seats = [];
     const seen = new Set(), grid = $("gamePlayers").children, colors = [0x1f4e8c, 0x8c2f39, 0x6b4c9a, 0x2f7d4f, 0xa86a1d, 0x2b6f77, 0x7a3b69, 0x50607a];
     labels.innerHTML = "";
@@ -109,7 +109,7 @@
       const seat = V(cx * (rx + 0.5), 0.4, cz * (rz + 0.5)); seats[i] = seat;
       if (!mine) figure(cx * (rx + 0.75), cz * (rz + 0.75), colors[i % 8], p.eliminated, i);
       const tag = document.createElement("div"); tag.innerHTML = grid[i] ? grid[i].outerHTML : p.name; labels.append(tag);
-      if (mine) tag.style.display = "none"; else tags.push([tag, V(seat.x, 1.9, seat.z)]);
+      if (mine) tag.className = "me"; else tags.push([tag, V(seat.x, 1.9, seat.z)]);
       const open = s.revealedHands?.find((r) => r.id === p.id);
       const head = s.game === "scommessa" && s.cardsPerHand === 1 && p.lives > 0 && s.phase !== "lobby";
       if (head) {
@@ -125,12 +125,12 @@
         }
       }
     });
-    const stack = s.game === "31" ? Math.ceil(s.deckCount / 2) : s.game === "uomo_nero" ? 0 : 8;
+    const stack = s.game === "31" ? Math.ceil(s.deckCount / 2) : 0;
     for (let i = 0; i < stack; i++) place("d" + i, null, V(s.game === "31" ? -0.65 : 0, 0.04 + i * 0.038, s.game === "31" ? 0 : -1.4), new T.Euler(), deckAt, seen);
     if (s.game === "31" && s.discardTop) place("s" + url(s.discardTop), s.discardTop, V(0.65, 0.08, 0), new T.Euler(0, 0.12, 0), seats[s.turnIndex] || deckAt, seen);
     (s.trickPlays || []).forEach((tp, i) => {
       const seat = seats[s.players.findIndex((p) => p.id === tp.playerId)];
-      if (seat) place(`t${s.handNumber}-${url(tp.card)}`, tp.card, V(seat.x * 0.34, 0.06 + i * 0.01, seat.z * 0.34 + 0.2), new T.Euler(0, (i - 1.5) * 0.09, 0), seat, seen);
+      if (seat) place(`t${s.handNumber}-${url(tp.card)}`, tp.card, V(seat.x * 0.3, 0.06 + i * 0.012, seat.z * 0.3), new T.Euler(0, (i - 1.5) * 0.09, 0), seat, seen);
     });
     const winner = seats[s.players.findIndex((p) => p.id === s.lastTrickWinnerId)];
     live.forEach((m, key) => {
@@ -162,7 +162,7 @@
     cam.position.lerp(goal, 0.07); aim.lerp(look, 0.07); cam.lookAt(aim); cam.updateMatrixWorld();
     for (const [tag, at] of tags) {
       const v = at.clone().project(cam);
-      tag.style.left = Math.max(8, Math.min(92, (v.x + 1) * 50)) + "%"; tag.style.top = Math.max(13, (1 - v.y) * 50) + "%";
+      tag.style.left = Math.max(8, Math.min(92, (v.x + 1) * 50)) + "%"; tag.style.top = Math.max(12, (1 - v.y) * 50) + "%";
     }
     live.forEach((m, k) => {
       const u = m.userData;
