@@ -67,3 +67,10 @@ body.t3d.g31.show-hands #summaryBox{flex-direction:column;gap:6px;padding:10px;t
 body.t3d #summaryBox .panel{flex:none;padding:6px 10px}
 body.t3d #summaryBox .card-img{width:auto;height:64px}
 body.t3d.g31.show-hands #nextRoundBtn{top:74%}
+#stage3d #deck31 .card-img,#stage3d #discard31 .card-img{width:74px;height:112px}
+#turnCall{position:fixed;left:50%;top:42%;z-index:950;pointer-events:none;opacity:0;white-space:nowrap;padding:14px 44px;border-radius:999px;font:900 clamp(28px,9dvh,54px)/1 Georgia,serif;color:#241706;background:linear-gradient(#fff0bd,#dca943);box-shadow:0 0 0 4px rgba(255,240,189,.35),0 0 60px rgba(255,205,90,.75);transform:translate(-50%,-50%) scale(.5)}
+#turnCall.go{animation:turnCall 1.6s ease-out forwards}
+@keyframes turnCall{15%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}25%,75%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-90%) scale(.9)}}
+body.t3d.myturn #turnBanner{background:#f0c766;color:#241706;font-weight:900;animation:turnPulse 1s ease-in-out infinite}
+body.t3d.myturn #hand31 .card-img,body.t3d.myturn #handScommessa .card-img{box-shadow:0 0 16px 3px rgba(255,214,110,.85)}
+@keyframes turnPulse{50%{box-shadow:0 0 22px 6px rgba(255,214,110,.8)}}
