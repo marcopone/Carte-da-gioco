@@ -71,15 +71,16 @@
   });
   // Comandi e punteggio sopra il tavolo; usano i tasti già presenti nel gioco.
   const hud = document.createElement("div"); hud.id = "solHud";
-  hud.innerHTML = '<div class="bar"><b></b><span></span><button data-do="new">Nuova</button><button data-do="exit">Esci</button></div><button data-do="end">Calcola punteggio</button><div class="end"><strong></strong><p></p><button data-do="new">Nuova partita</button><button data-do="exit">Esci</button></div>';
+  hud.innerHTML = '<div class="bar"><b></b><span></span><button data-do="full" aria-label="Schermo intero">⛶</button><button data-do="score">Punteggio</button><button data-do="new">Nuova</button><button data-do="exit">Esci</button></div><button data-do="end">Calcola punteggio</button><div class="end"><strong></strong><p></p><button data-do="new">Nuova partita</button><button data-do="exit">Esci</button><button data-do="close">Guarda il tavolo</button></div>';
   document.body.append(hud);
   const $ = (id) => document.getElementById(id), q = (s) => hud.querySelector(s);
   hud.addEventListener("click", (e) => {
     const what = e.target.dataset.do;
-    if (what) $({ new: "solitaireAgainBtn", exit: "solitaireHomeBtn", end: "solitaireFinishBtn" }[what]).click();
+    if (what === "close" || what === "score") { closed = what === "close"; return; }
+    if (what) $({ new: "solitaireAgainBtn", exit: "solitaireHomeBtn", end: "solitaireFinishBtn", full: "fsBtn" }[what]).click();
   });
   const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-  let w = 0, h = 0;
+  let w = 0, h = 0, closed = false;
   function loop() {
     requestAnimationFrame(loop);
     const on = scr.style.display !== "none" && typeof solitaire !== "undefined" && Boolean(solitaire);
@@ -88,7 +89,9 @@
     if (!on) return;
     put(q("b"), $("solitaireMoves").textContent); put(q("span"), $("solitaireStatus").textContent);
     q('[data-do="end"]').style.display = solitaire.phase !== "finished" && $("solitaireFinishBtn").style.display !== "none" ? "" : "none";
-    q(".end").style.display = solitaire.phase === "finished" ? "flex" : "none";
+    if (solitaire.phase !== "finished") closed = false;
+    q(".end").style.display = solitaire.phase === "finished" && !closed ? "flex" : "none";
+    q('[data-do="score"]').style.display = closed ? "" : "none";
     put(q(".end strong"), $("solitaireScore").textContent); put(q(".end p"), $("solitaireResultText").textContent);
     if (w !== innerWidth || h !== innerHeight) {
       w = innerWidth; h = innerHeight; r.setSize(w, h); cam.aspect = w / h;
