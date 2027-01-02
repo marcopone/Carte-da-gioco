@@ -105,3 +105,4 @@ body.sol #fsBtn{display:none}
 #solHud .end{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);flex-direction:column;align-items:center;gap:8px;width:290px;padding:16px;text-align:center;border:1px solid #e3bd6a;border-radius:18px;background:rgba(6,20,17,.96);pointer-events:auto}
 #solHud .end strong{font-size:38px;color:#ffd76a}#solHud .end p{margin:0;font-size:13px}
 body.t3d.revealed #nextRoundBtn{top:46%}
+body.t3d.reveal31 #hand31,body.t3d.reveal31 #drawn31Wrap{visibility:hidden}
