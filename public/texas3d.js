@@ -105,7 +105,7 @@
     let m = cards.get(key);
     const u = url(face), look = u + Boolean(dim);
     if (!m) {
-      m = mesh(geo, cream, scene); m.position.copy(deckAt); m.userData = { delay }; cards.set(key, m);
+      m = mesh(geo, cream, scene); m.position.set(deckAt.x, 0.32, deckAt.z); m.userData = { delay }; cards.set(key, m);
     }
     const d = m.userData;
     keep.add(key);
@@ -132,7 +132,7 @@
   }
   function chip(key, n, gold, pos, start, delay, keep) {
     let m = cards.get(key);
-    if (!m) { m = mesh(disc, face(n, gold), scene); m.rotation.y = Math.PI / 2; m.position.copy(start || pos); m.userData = {}; cards.set(key, m); }
+    if (!m) { m = mesh(disc, face(n, gold), scene); m.rotation.y = Math.PI / 2; m.position.copy(start || pos); m.userData = { temp: !keep }; cards.set(key, m); }
     m.material = face(n, gold); keep?.add(key);
     const d = m.userData, sig = [pos.x, pos.y, pos.z].join();
     if (d.sig !== sig) Object.assign(d, { sig, t: 0, wait: performance.now() + delay, p0: m.position.clone(), p1: pos, q0: m.quaternion.clone(), q1: m.quaternion.clone(), s0: 1, s1: 1 });
@@ -140,9 +140,10 @@
   }
   function places(i) {
     const a = angle(i), cx = Math.cos(a), cz = Math.sin(a), me = s.players[i].id === s.you;
-    const card = V(cx * (rx - (me ? 0.9 : 0.75)), 0.06, cz * (rz - (me ? 1.15 : 0.6)));
-    const white = Math.abs(cz) > 0.5 ? card.clone().add(V(me ? 1.45 : 1.05, 0, 0)) : card.clone().add(V(0, 0, 0.95));
-    const gold = me ? V(0, 0.06, 0.74) : V(cx * (rx - 1.75), 0.06, cz * (rz - 1.5));
+    const on = (ang, f) => V(Math.cos(ang) * rx * f, 0.06, Math.sin(ang) * rz * f);
+    const card = me ? V(0, 0.06, rz - 0.72) : on(a, 0.78);
+    const white = me ? V(1.5, 0.06, rz - 0.72) : on(a + 0.23, 0.79);
+    const gold = me ? V(0, 0.06, 1.02) : on(a, 0.54);
     return { cx, cz, me, card, white, gold };
   }
   let paid = {}, paidHand = "", settled = 0;
@@ -156,6 +157,7 @@
       Object.entries(won).forEach(([id, n], k) => setTimeout(() => {
         const i = s.players.findIndex((p) => p.id === id); if (i < 0) return;
         const key = "w" + handKey + i, m = chip(key, n, true, places(i).white, V(0, 0.2, 0.9), 0);
+        if (typeof play === "function") play("collect");
         setTimeout(() => { scene.remove(m); cards.delete(key); render(); }, 900);
       }, 900 + k * 250));
     }
@@ -209,7 +211,7 @@
         }
       });
     }
-    cards.forEach((m, key) => { if (!keep.has(key)) { scene.remove(m); cards.delete(key); } });
+    cards.forEach((m, key) => { if (!keep.has(key) && !m.userData.temp) { scene.remove(m); cards.delete(key); } });
   }
   function loop() {
     requestAnimationFrame(loop);
@@ -217,7 +219,7 @@
     cards.forEach((m) => {
       const d = m.userData;
       if (d.t >= 1 || now < d.wait) return;
-      d.t = Math.min(1, d.t + 0.032 * frames);
+      d.t = Math.min(1, d.t + (m.geometry === disc ? 0.02 : 0.032) * frames);
       const e = d.t < 0.5 ? 4 * d.t ** 3 : 1 - (-2 * d.t + 2) ** 3 / 2;
       m.position.lerpVectors(d.p0, d.p1, e); m.position.y += Math.sin(Math.PI * e) * Math.min(0.9, d.p0.distanceTo(d.p1) * 0.25);
       m.quaternion.copy(d.q0).slerp(d.q1, e); m.scale.setScalar(d.s0 + (d.s1 - d.s0) * e);
@@ -226,6 +228,6 @@
   }
   const base = render;
   render = () => { setup(); base(); sync(); };
-  addEventListener("resize", () => render());
+  addEventListener("resize", () => s?.started && render());
   render(); loop();
 })();
