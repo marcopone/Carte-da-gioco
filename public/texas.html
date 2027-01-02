@@ -1,0 +1,187 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Texas Hold'em Napoletano</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;height:100dvh;overflow:hidden;color:#f4efe0;font:14px system-ui,sans-serif;background:radial-gradient(ellipse at 50% 30%,#1d5a49,#061512 75%)}
+button,input{font:inherit;border-radius:10px;border:1px solid #e3bd6a66;padding:6px 10px;background:#0b241e;color:inherit}button{cursor:pointer;font-weight:700}button:disabled{opacity:.25}.gold{background:linear-gradient(#f3d58d,#c9963f);color:#241706}input[type=number]{width:90px;text-align:center}
+.box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:92dvh;overflow:auto;padding:14px;border-radius:18px;background:#08201bf7;border:1px solid #e3bd6a88;z-index:20}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}h1,h2,h3{margin:4px 0;font-family:Georgia,serif;color:#f3d58d}
+.st{display:inline-flex;flex-direction:column;gap:2px}.st button{padding:1px 0;width:38px;font-size:11px}.c1 button{background:#eee;color:#111}.c10 button{background:#b3202c}.c20 button{background:#16803c}.c50 button{background:#1d4ed8}.c100 button{background:#050505}
+#table{position:fixed;left:6%;right:6%;top:11%;bottom:19%;border-radius:50%;background:radial-gradient(#1f8a63,#0b4a35);border:12px solid #4a1f14;outline:2px solid #e3bd6a;box-shadow:0 14px 0 #2a100a,0 26px 40px #000}
+.card{width:var(--w,5.4vmin);aspect-ratio:88/140;border-radius:4px;box-shadow:0 3px 6px #000a;vertical-align:middle;background:#fff}
+.seat{position:fixed;transform:translate(-50%,-50%);text-align:center;z-index:3;white-space:nowrap}.seat .cards{height:12vmin;transition:.35s}.seat .cards .card{--w:7vmin}
+.seat.folded .cards{filter:grayscale(1) brightness(.7);transform:translateY(var(--fy)) rotate(6deg)}.seat.folded .card+.card{transform:rotate(-17deg) translateX(-2vmin)}
+.plate{display:inline-flex;gap:5px;align-items:center;padding:2px 8px;border-radius:99px;background:#041310e6;border:1px solid #ffffff2a;font-size:clamp(10px,2.6vmin,14px)}.turn .plate{border-color:#ffd76a;box-shadow:0 0 14px #ffd76a}
+.chip{display:inline-grid;place-items:center;min-width:2.4em;height:2.4em;border-radius:99px;font-weight:900;color:#111;background:#fff;border:3px dashed #9aa}.me .chip{font-size:1.25em}.gchip{background:#f0c14b;border-color:#8a6414}
+.bet{position:fixed;transform:translate(-50%,-50%);z-index:4;font-size:clamp(10px,2.6vmin,14px)}.tag{color:#ff8080;font-weight:900}
+#mid{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;z-index:2}#mid .card{--w:8.5vmin;margin:0 1px}#mid .slot{display:inline-block;width:8.5vmin;aspect-ratio:88/140;margin:0 1px;border:1px dashed #fff4;border-radius:4px;vertical-align:middle}#deck,#burn{--w:6vmin}#deck{box-shadow:0 1px 0 #b9a97c,0 4px 6px #000}
+#bar{position:fixed;left:6px;right:6px;bottom:4px;z-index:10;display:flex;gap:6px;justify-content:center;align-items:end;flex-wrap:wrap}#bar>div{background:#08201bf2;padding:4px 8px;border-radius:12px;text-align:center}
+#top{position:fixed;left:6px;right:6px;top:4px;display:flex;gap:6px;z-index:11;align-items:center}#top span{flex:1;font-size:12px}
+#allin{position:fixed;inset:0;display:none;place-items:center;font:900 14vmin Georgia;color:#fff;text-shadow:0 0 30px red,0 4px 0 #800;z-index:30;pointer-events:none}
+.res{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:6px;border-radius:10px;margin:4px 0;background:#ffffff0d}.res.win{background:#c9963f66;border:1px solid #f3d58d}.res b{min-width:90px}.res .card,.rank .card{--w:34px}.used{outline:3px solid #22c55e}.sep{width:2px;height:46px;background:#e3bd6a;margin:0 4px}
+.rank{border-top:1px solid #e3bd6a44;padding:8px 0}.rank .card{--w:46px;margin-right:3px}
+@media(orientation:portrait){#table{left:3%;right:3%;top:12%;bottom:24%}#mid .card,#mid .slot{--w:11vw;width:11vw}}
+#bar{justify-content:space-between;pointer-events:none}#bar>div{pointer-events:auto;max-width:35vw}#bar>div:only-child{margin:auto}
+</style></head><body>
+<div id="top"></div><div id="game"></div><div id="bar"></div><div id="allin">ALL IN</div><div id="pop"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io(), $ = (i) => document.getElementById(i), STEPS = [1, 10, 20, 50, 100];
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const img = (c, cls = "", extra = "") => `<img class="card ${cls}" ${extra} alt="${c ? c.n + c.s : "coperta"}" src="/carte/${c ? c.n + c.s : "bg"}.jpg">`;
+const SOUND = { deal: "pesca-31", burn: "gioca-carta", board: "scopri-carta", chip: "presa-scommessa", allin: "bussa", win: "vittoria", end: "game-over", shuffle: "mescola-mazzo" };
+const play = (n) => { const a = new Audio(`/suoni/${SOUND[n]}.mp3`); a.volume = 0.6; a.play().catch(() => {}); };
+let s = null, prev = null, bet = 0, turnKey = "", open = false;
+// Frecce colorate: ogni direzione si spegne da sola quando porterebbe fuori dai limiti.
+const stepper = (id, v, lo, hi) => STEPS.map((d) => `<span class="st c${d}" style="${v + d > hi && v - d < lo ? "opacity:.3" : ""}"><button data-step="${d}" data-for="${id}" ${v + d > hi ? "disabled" : ""}>▲${d}</button><button data-step="${-d}" data-for="${id}" ${v - d < lo ? "disabled" : ""}>▼${d}</button></span>`).join("");
+
+const cfg = { name: "", chips: 100, pct: 90, last: false, blinds: true, sb: 1, bots: 3 };
+function lobby() {
+  $("top").innerHTML = `<span></span><button data-do="rules">Regolamento</button><button data-do="home">Giochi</button>`;
+  $("game").innerHTML = `<div class="box"><h2>Texas Hold'em Napoletano</h2>
+  <div class="row">Nome <input data-cfg="name" maxlength="16" value="${esc(cfg.name)}"> Bot <input type="number" data-cfg="bots" min="0" max="7" value="${cfg.bots}"></div>
+  <div class="row">Fiches iniziali <input type="number" data-cfg="chips" min="1" value="${cfg.chips}">${stepper("chips", cfg.chips, 1, 100000)}</div>
+  <div class="row">Vince chi arriva al <input type="number" data-cfg="pct" min="5" max="100" step="5" value="${cfg.last ? 100 : cfg.pct}" ${cfg.last ? "disabled" : ""}>% <small id="goal"></small></div>
+  <div class="row"><label><input type="checkbox" data-cfg="last" ${cfg.last ? "checked" : ""}> Ultimo giocatore in vita</label></div>
+  <div class="row"><label><input type="checkbox" data-cfg="blinds" ${cfg.blinds ? "checked" : ""}> Small e Big Blind</label> SB <input type="number" data-cfg="sb" min="1" value="${cfg.sb}" ${cfg.blinds ? "" : "disabled"}></div>
+  <div class="row"><button class="gold" data-do="create">Crea partita</button><input id="code" placeholder="Codice" size="6"><button data-do="join">Entra</button></div></div>`;
+  goal();
+}
+function goal() { const n = +cfg.bots + 1; $("goal").textContent = n > 1 ? `= ${Math.ceil((cfg.chips * n * (cfg.last ? 100 : cfg.pct)) / 100)} fiches con ${n} giocatori` : ""; }
+
+// Posizioni: tu in basso, gli altri lungo l'ovale.
+function spot(i, k = 1) {
+  const n = s.players.length, me = s.players.findIndex((p) => p.id === s.you), a = Math.PI / 2 + ((i - me) * 2 * Math.PI) / n;
+  const tall = innerHeight > innerWidth, cy = tall ? 44 : 45;
+  return { x: 50 + Math.cos(a) * (tall ? 39 : 42) * k, y: cy + Math.sin(a) * (tall ? 31 : 32) * k, dy: -Math.sin(a) };
+}
+const at = (p) => `left:${p.x}%;top:${p.y}%`;
+function actions() {
+  const i = s.players.findIndex((p) => p.id === s.you), p = s.players[i];
+  if (!p || s.turn !== i || s.result) return "";
+  const call = Math.min(s.current - p.bet, p.stack), min = call || Math.min(s.minRaise, p.stack);
+  const key = `${s.hand}-${s.street}-${s.current}`;
+  if (key !== turnKey) { turnKey = key; bet = min; }
+  bet = Math.min(p.stack, Math.max(min, bet));
+  const raise = p.bet + bet - s.current, ok = raise > 0 && !p.acted && (raise >= s.minRaise || bet === p.stack);
+  return `<div><div>Hai <b>${p.stack}</b> · punti <input type="number" id="amt" value="${bet}" min="${min}" max="${p.stack}"> · resteranno <b id="rest">${p.stack - bet}</b> <button data-do="reset">Annulla</button></div>${stepper("bet", bet, min, p.stack)}</div>
+  <div><button data-do="fold">Fold</button> ${call ? `<button data-do="call">${call < s.current - p.bet ? "Call parziale" : "Call"} ${call}</button>` : `<button data-do="check">Check</button>`} <button class="gold" data-do="raise" ${ok ? "" : "disabled"}>${s.current ? "Raise" : "Bet"} ${bet}</button> <button data-do="allin" ${p.acted && p.stack > call ? "disabled" : ""}>All-in ${p.stack}</button></div>`;
+}
+function render() {
+  if (!s) return lobby();
+  const pct = s.pct === 100 ? "tutte le fiches (100%)" : `${s.pct}%`;
+  $("top").innerHTML = `<span>${s.started ? `Obiettivo: ${pct} = <b>${s.target}</b> fiches` : `Codice partita <b>${s.code}</b>`}</span>${s.result ? `<button class="gold" data-do="detail">Dettaglio mano</button>` : ""}<button data-do="rules">?</button><button data-do="full">⛶</button><button data-do="leave">Esci</button>`;
+  if (!s.started) {
+    $("bar").innerHTML = "";
+    $("game").innerHTML = `<div class="box"><h2>In attesa · ${s.code}</h2>${s.players.map((p) => `<div class="row">${esc(p.name)}</div>`).join("")}${s.host === s.you ? `<button class="gold" data-do="start" ${s.players.length < 2 ? "disabled" : ""}>Inizia</button>` : "Attendi l’host"}</div>`;
+    return;
+  }
+  const newHand = !prev || prev.hand !== s.hand, shown = newHand ? 0 : prev.board.length;
+  let html = `<div id="table"></div><div id="mid"><div><img class="card" id="deck" src="/carte/bg.jpg" alt="mazzo"> <span id="burn">${Array.from({ length: s.burned }, () => img(null, "", 'style="--w:5vmin;width:5vmin;margin-left:-3vmin"')).join("")}</span></div><div id="board">${[0, 1, 2, 3, 4].map((k) => (s.board[k] ? img(s.board[k], "", `data-b="${k}"`) : `<span class="slot"></span>`)).join("")}</div></div>`;
+  s.players.forEach((p, i) => {
+    const q = spot(i), me = p.id === s.you;
+    const cards = p.cards && !p.out ? (p.hole || [null, null]).map((c) => img(c, "", `data-h="${i}"`)).join("") : "";
+    const plate = `<div class="plate"><span class="chip" id="stack${i}">${p.stack}</span><span>${s.dealer === i ? "Ⓓ " : ""}<b>${esc(p.name)}</b>${p.out ? " · eliminato" : ""}<br><small>${p.allIn ? '<span class="tag">ALL IN</span>' : esc(p.said || "")}</small></span></div>`;
+    html += `<div class="seat ${me ? "me" : ""} ${p.folded && !p.out ? "folded" : ""} ${s.turn === i ? "turn" : ""}" style="${at(q)};--fy:${q.dy * 3}vmin"><div class="cards">${cards}</div>${plate}</div>`;
+    if (p.total && !s.result) html += `<div class="bet" id="bet${i}" style="${at(spot(i, 0.62))}"><span class="chip gchip">${p.total}</span></div>`;
+  });
+  if (s.winner) html += `<div class="box" style="width:300px;text-align:center"><h2>${esc(s.players.find((p) => p.id === s.winner).name)} vince la partita</h2>${s.host === s.you ? '<button class="gold" data-do="start">Rivincita</button> ' : ""}<button data-do="detail">Ultima mano</button></div>`;
+  $("game").innerHTML = html;
+  $("bar").innerHTML = s.result && !s.winner && s.host === s.you ? `<div><button class="gold" data-do="next">Prossima mano</button></div>` : actions();
+  animate(newHand, shown);
+  prev = s;
+}
+const center = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+// L'elemento parte da "from" e arriva dove si trova nella pagina.
+function from(e, src, delay = 0, extra = "") {
+  if (!e || !src) return;
+  const [a, b] = center(src), [c, d] = center(e);
+  e.animate([{ translate: `${a - c}px ${b - d}px`, rotate: extra || "0deg" }, { translate: "0 0", rotate: "0deg" }], { duration: 450, delay, fill: "backwards", easing: "ease-in-out" });
+}
+function fly(a, b, text, delay = 0) {
+  if (!a || !b) return;
+  const e = document.createElement("div"); e.className = "bet"; e.innerHTML = `<span class="chip gchip">${text}</span>`;
+  const [x, y] = center(a), [u, v] = center(b); e.style.cssText = `left:${x}px;top:${y}px;z-index:15`;
+  document.body.append(e);
+  e.animate([{ translate: "0 0" }, { translate: `${u - x}px ${v - y}px` }], { duration: 700, delay, fill: "both", easing: "ease-in-out" }).onfinish = () => e.remove();
+}
+function animate(newHand, shown) {
+  const deck = $("deck");
+  if (newHand) { play("shuffle"); document.querySelectorAll("[data-h]").forEach((e, k, all) => from(e, deck, 400 + (k % 2) * all.length * 60 + k * 60)); }
+  if (!newHand && s.board.length > shown) {
+    play("burn");
+    from($("burn").lastElementChild, deck);
+    document.querySelectorAll("[data-b]").forEach((e) => { const k = +e.dataset.b; if (k < shown) return; const d = 500 + (k - shown) * 220; from(e, deck, d); e.animate([{ transform: "rotateY(90deg)" }, { transform: "none" }], { duration: 300, delay: d + 420, fill: "backwards" }); setTimeout(() => play("board"), d); });
+  }
+  s.players.forEach((p, i) => {
+    const old = newHand ? 0 : prev.players[i]?.total || 0;
+    if (p.total > old && !s.result) { const b = $("bet" + i); if (b) { b.style.visibility = "hidden"; fly($("stack" + i), b, p.total - old); setTimeout(() => (b.style.visibility = ""), 700); } play("chip"); }
+    if (p.allIn && !(prev?.players[i]?.allIn)) { play("allin"); $("allin").style.display = "grid"; setTimeout(() => ($("allin").style.display = "none"), 1100); }
+  });
+  if (s.result && !prev?.result) {
+    // Le fiche si uniscono al centro e poi vanno ai vincitori, un piatto alla volta.
+    let d = 0;
+    s.result.pots.forEach((pot) => { pot.shares.forEach((w) => { const i = s.players.findIndex((p) => p.id === w.id), chip = $("stack" + i); chip.textContent = s.players[i].stack - s.result.pots.reduce((t, q) => t + q.shares.reduce((u, v) => u + (v.id === w.id ? v.amount : 0), 0), 0); fly($("board"), chip, w.amount, d); setTimeout(() => (chip.textContent = s.players[i].stack), d + 700); }); d += 900; });
+    setTimeout(() => play(s.winner ? "end" : "win"), 300);
+  }
+}
+function detail() {
+  const r = s.result, name = (id) => esc(s.players.find((p) => p.id === id).name);
+  return `<h3>Mano ${s.hand}</h3>${s.players.filter((p) => !p.out || p.total).map((p) => {
+    const h = r.hands.find((x) => x.id === p.id), used = (c) => (h?.cards.some((u) => u.n === c.n && u.s === c.s) ? "used" : "");
+    const won = r.pots.flatMap((q) => q.shares.filter((w) => w.id === p.id).map((w) => `${q.label}: +${w.amount}`));
+    return `<div class="res ${won.length ? "win" : ""}"><b>${esc(p.name)}<br><small>${h ? h.name : p.folded ? "Fold" : "Carte non mostrate"}</small></b>${(p.hole || [null, null]).map((c) => img(c, c ? used(c) : "")).join("")}<span class="sep"></span>${s.board.map((c) => img(c, used(c))).join("")}<small>${won.join("<br>")}</small></div>`;
+  }).join("")}<small>${r.pots.map((q) => `${q.label} ${q.amount}: ${q.shares.map((w) => name(w.id)).join(", ")}`).join(" · ")}</small>`;
+}
+// Esempi più forti possibili per ogni combinazione (10 = Re, 9 = Cavallo, 8 = Fante).
+const RANKS = [
+  ["Scala reale", "1d 10d 9d 8d 7d", "Le cinque carte più alte, in fila e dello stesso seme: scala e colore insieme, nulla la supera."],
+  ["Scala colore", "10d 9d 8d 7d 6d", "Cinque consecutive dello stesso seme. È più rara del poker."],
+  ["Poker", "10d 10c 10s 10b 1d", "Quattro carte uguali più un kicker. Batte il full."],
+  ["Full", "10d 10c 10s 1d 1c", "Un tris e una coppia. In questa variante batte il colore."],
+  ["Colore", "1d 10d 9d 8d 6d", "Cinque dello stesso seme, non in fila. Batte la scala."],
+  ["Scala", "1d 10c 9s 8b 7d", "Cinque consecutive di semi diversi. Vale anche A-2-3-4-5, la più bassa. Batte il tris."],
+  ["Tris", "10d 10c 10s 1d 9c", "Tre carte uguali. Batte la doppia coppia."],
+  ["Doppia coppia", "1d 1c 10d 10c 9s", "Due coppie e un kicker. Batte la coppia."],
+  ["Coppia", "10d 10c 1s 9b 8d", "Due carte uguali e tre kicker. Batte la carta alta."],
+  ["Carta alta", "1d 10c 9s 8b 6d", "Nessuna combinazione: conta la carta più alta."]];
+const rules = () => `<h2>Regolamento</h2>
+<h3>La partita</h3><p>Mazzo napoletano da 40 carte, da 2 a 8 giocatori. Ognuno riceve 2 carte private; sul tavolo arrivano 5 carte comuni: flop (3), turn (1), river (1). Vince la mano la migliore combinazione di 5 carte scelte tra le 7. La partita si vince raggiungendo l’obiettivo di fiches.</p>
+<h3>Small e Big Blind</h3><p>Facoltativi. Il Big Blind è il doppio dello Small Blind. In due, il dealer paga lo Small Blind e parla per primo prima del flop; dopo parla per primo il Big Blind.</p>
+<h3>Puntate</h3><p>Check se nessuno ha puntato; Bet è la prima puntata; Call pareggia; Raise aumenta di almeno l’ultimo rilancio; Fold abbandona le fiches già messe. Il giro finisce quando tutti hanno pareggiato o sono all-in.</p>
+<h3>Carte bruciate</h3><p>Prima di flop, turn e river si brucia una carta coperta, che nessuno vede o usa.</p>
+<h3>All-in e piatti laterali</h3><p>Chi non ha abbastanza fiches può andare all-in. Ciascuno vince solo ciò a cui ha contribuito: l’eccedenza forma piatti laterali, assegnati separatamente. Un all-in inferiore al rilancio minimo non riapre i rilanci.</p>
+<h3>Vincitore e spareggi</h3><p>Prima la combinazione, poi i valori e i kicker (Asso, Re, Cavallo, Fante, 7…2). Solo se tutto è identico contano i semi, dal più basso: Bastoni, Spade, Coppe, Denari. Se le cinque carte sono le stesse per più giocatori, il piatto si divide.</p>
+<h2>Graduatoria, dalla più forte</h2>${RANKS.map((r, i) => `<div class="rank"><h3>${i + 1}. ${r[0]}</h3>${r[1].split(" ").map((c) => img({ n: parseInt(c), s: c.slice(-1) }, i < 9 ? "" : "")).join("")}<div>${r[2]}</div></div>`).join("")}`;
+function popup(body) { open = Boolean(body); $("pop").innerHTML = body ? `<div class="box" style="z-index:40;width:min(680px,96vw)"><button data-do="close" style="position:sticky;top:0;float:right">✕</button>${body}</div>` : ""; }
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const { step, for: target, do: what } = b.dataset;
+  if (step) { if (target === "bet") bet += +step; else cfg.chips = Math.max(1, cfg.chips + +step); return render(); }
+  if (what === "create") socket.emit("tx:create", { ...cfg, lastMan: cfg.last });
+  else if (what === "join") socket.emit("tx:join", { code: $("code").value, name: cfg.name });
+  else if (["start", "next"].includes(what)) socket.emit("tx:" + what);
+  else if (["fold", "check", "call", "allin", "raise"].includes(what)) socket.emit("tx:act", { type: what, amount: bet });
+  else if (what === "reset") { turnKey = ""; render(); }
+  else if (what === "rules") popup(rules());
+  else if (what === "detail") popup(detail());
+  else if (what === "close") popup("");
+  else if (what === "home") location.href = "/";
+  else if (what === "leave") { socket.emit("tx:leave"); s = prev = null; $("bar").innerHTML = ""; popup(""); render(); }
+  else if (what === "full") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+});
+document.addEventListener("change", (e) => {
+  const k = e.target.dataset.cfg;
+  if (e.target.id === "amt") { bet = Math.floor(+e.target.value) || 0; return render(); }
+  if (!k) return;
+  const v = e.target.type === "checkbox" ? e.target.checked : k === "name" ? e.target.value : Math.max(k === "bots" ? 0 : 1, Math.floor(+e.target.value) || 0);
+  cfg[k] = k === "bots" ? Math.min(7, v) : k === "pct" ? Math.min(100, Math.max(5, v)) : v;
+  if (k !== "name") lobby();
+});
+socket.on("tx:state", (state) => { s = state; render(); });
+socket.on("tx:error", (m) => popup(`<p>${esc(m)}</p>`));
+socket.on("disconnect", () => { s = prev = null; $("bar").innerHTML = ""; lobby(); });
+lobby();
+</script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/texas3d.js?v=1"></script>
+</body></html>
