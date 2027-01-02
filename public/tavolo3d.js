@@ -57,15 +57,15 @@
   }
   const loader = new T.TextureLoader(), cache = {};
   const face = (url) => cache[url] || (cache[url] = mat(0xffffff, { map: loader.load(url) }));
-  const cream = mat(0xeadfc0), cardGeo = new T.BoxGeometry(0.85, 0.055, 1.36);
+  const cream = mat(0xeadfc0), cardGeo = new T.BoxGeometry(0.85, 0.014, 1.36);
   const url = (c) => c ? `/carte/${c.fileCode || c.num}${SUIT_FILE[c.suit] || "d"}.jpg` : "/carte/bg.jpg";
   const V = (x, y, z) => new T.Vector3(x, y, z), deckAt = V(-0.65, 0.05, 0), discardAt = V(0.65, 0.05, 0);
   // Ogni carta è un unico oggetto: si sposta da dove si trova a dove deve arrivare.
   const all = new Set(), movers = new Set(), fans = new Map(), trick = new Map(), taken = new Set(), busy = new Set();
   let pile = [], counts = {}, prevDeck = null, mixing = false, holdUntil = 0, heldGoal = null, heldLook = null, flying = 0, prevFrame = performance.now(), stackM = [], layout = {}, handKey = "", seen31, seenUn, seenTrick, drawnFor = null, clickRect = null, drawnRect = null;
-  const TH = 0.057;
+  const TH = 0.015;
   const Q = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z, "YXZ"));
-  const pose = (p, q = Q(0, 0, 0), s = 1.15) => ({ p, q, s });
+  const pose = (p, q = Q(0, 0, 0), s = 0.98) => ({ p, q, s });
   const deckPose = () => pose(deckAt.clone().setY(0.6)), discPose = (i = pile.length) => pose(V(state?.game === "uomo_nero" ? 0 : 0.65, 0.04 + i * TH, 0), Q(0, state?.game === "uomo_nero" ? ((i * 37) % 11 - 5) * 0.07 : 0.06, 0));
   function setFace(m, c) { m.userData.face = url(c); m.material = [cream, cream, face(url(c)), face("/carte/bg.jpg"), cream, cream]; }
   function card(c, at) {
@@ -76,6 +76,10 @@
   function move(m, to, done, v = 0.026) {
     Object.assign(m.userData, { a: { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.x }, to, t: 0, v, done }); movers.add(m);
   }
+  const heading = (m, to) => {
+    const t = m.userData.to;
+    return movers.has(m) && t && t.p && t.p.distanceTo(to.p) < 0.05 && Math.abs(t.s - to.s) < 0.05 && t.q.angleTo(to.q) < 0.08;
+  };
   const fan = (id) => fans.get(id) || fans.set(id, []).get(id);
   // Traduce il posto di una carta sullo schermo (la tua mano) in un punto della scena.
   function domPose(r) {
@@ -251,7 +255,7 @@
       if (!seat || trick.has(key) || taken.has(key)) return;
       const m = tp.playerId === me ? card(tp.card, domPose(clickRect || handRect())) : fan(tp.playerId).pop() || card(tp.card, pose(seat));
       setFace(m, tp.card); trick.set(key, m);
-      move(m, pose(V(seat.x * 0.42, 0.06 + i * 0.012, seat.z * 0.26 - 0.1), Q(0, (i - 1.5) * 0.09, 0)));
+      move(m, pose(V(seat.x * 0.42, 0.06 + i * 0.017, seat.z * 0.26 - 0.1), Q(0, (i - 1.5) * 0.09, 0)));
     });
     if (s.trickSeq !== seenTrick) {
       seenTrick = s.trickSeq;
@@ -264,17 +268,21 @@
   }
   const call = document.createElement("div"); call.id = "turnCall"; call.textContent = "Tocca a te"; document.body.append(call);
   let lastTurn = "";
+  let sceneryKey = "", sizeDone = "";
+  const shownNow = () => (shown() ? 1 : 0);
   function sync(s) {
     mount(s.game);
     const n = s.players.length, me = Math.max(0, s.players.findIndex((p) => p.id === s.yourId));
     const wide = true;
     rx = wide ? 4.5 : 3; rz = 2.6;
     const w = stage.clientWidth, h = stage.clientHeight;
-    renderer.setSize(w, h, false); cam.aspect = w / h;
+    if (sizeDone !== w + "x" + h) { renderer.setSize(w, h, false); sizeDone = w + "x" + h; } cam.aspect = w / h;
     const d = Math.max((rx + 1.1) / (0.364 * cam.aspect), (rz + 1) * 2.5);
     goal = V(0, d * 0.8, d * 0.62); look = V(0, -0.2, -0.6);
     if (performance.now() < holdUntil && heldGoal) { goal = heldGoal; look = heldLook; } cam.updateProjectionMatrix(); tags = [];
-    buildTable(); figures.clear(); seats = [];
+    const scenery = [rx, rz, me, s.handNumber, s.scommessaSummary ? 1 : 0, shownNow(), ...s.players.map((p) => p.id + (p.eliminated ? 0 : 1))].join();
+    const redraw = scenery !== sceneryKey; sceneryKey = scenery;
+    if (redraw) { buildTable(); figures.clear(); } seats = [];
     const hk = `${s.code}-${s.game}-${s.handNumber}`;
     if (hk !== handKey) {
       handKey = hk; [...all].forEach(drop); fans.clear(); trick.clear(); taken.clear(); busy.clear();
@@ -291,7 +299,7 @@
     s.players.forEach((p, i) => {
       const a = Math.PI / 2 + ((i - me) * 2 * Math.PI) / n, cx = Math.cos(a), cz = Math.sin(a), mine = i === me;
       const seat = V(cx * (rx + 0.5), 0.4, cz * (rz + 0.5)); seats[i] = seat;
-      if (!mine) figure(cx * (rx + 0.75), cz * (rz + 0.75), colors[i % 8], p.eliminated && !(s.cardsPerHand === 1 && s.scommessaSummary?.mode === "head" && !shown()), i);
+      if (!mine && redraw) figure(cx * (rx + 0.75), cz * (rz + 0.75), colors[i % 8], p.eliminated && !(s.cardsPerHand === 1 && s.scommessaSummary?.mode === "head" && !shown()), i);
       const tag = document.createElement("div"); tag.innerHTML = grid[i] ? grid[i].outerHTML : p.name; labels.append(tag);
       const card = tag.firstElementChild;
       const rank = s.game === "uomo_nero" ? (s.uomoNeroRankings || []).indexOf(p.id) : -1;
@@ -329,7 +337,7 @@
         }
         const off = (k - (n - 1) / 2) * (open ? 0.6 : Math.min(0.3, 1.6 / n));
         const inR = head ? 1.1 : 0.55;
-        return pose(V(cx * (rx - inR) - cz * off, 0.05 + k * 0.012, cz * (rz - inR * 0.8) + cx * off), Q(0, head ? 0 : Math.atan2(cx, cz), 0), head ? 1.15 : 0.6);
+        return pose(V(cx * (rx - inR) - cz * off, 0.05 + k * 0.017, cz * (rz - inR * 0.8) + cx * off), Q(0, head ? 0 : Math.atan2(cx, cz), 0), head ? 1.15 : 0.6);
       } };
     });
     if (s.game === "31" && prevDeck !== null && s.deckCount > prevDeck) remix(s);
@@ -371,7 +379,7 @@
         }
         const row = s.game === "scommessa" && shown() && s.scommessaSummary.rows.find((r) => r.id === p.id);
         frame(m, row ? (row.lost ? 0xef4444 : 0x22c55e) : null);
-        if (m.position.distanceTo(to.p) > 0.02 || m.quaternion.angleTo(to.q) > 0.05 || Math.abs(m.scale.x - to.s) > 0.02) move(m, to);
+        if (!heading(m, to) && (m.position.distanceTo(to.p) > 0.02 || m.quaternion.angleTo(to.q) > 0.05 || Math.abs(m.scale.x - to.s) > 0.02)) move(m, to);
       });
     }
     const deckN = s.game === "31" && !mixing ? s.deckCount : s.game === "31" ? stackM.length : 0;
@@ -408,7 +416,7 @@
     if (!on) { $("summaryBox").style.display = ""; last = null; lastTurn = ""; call.classList.remove("go"); document.body.classList.remove("myturn"); return; }
     const key = stage.clientWidth + "x" + stage.clientHeight;
     if (s !== last || key !== sizeKey) { last = s; sizeKey = key; sync(s); }
-    cam.position.lerp(goal, 0.07); aim.lerp(look, 0.07); cam.lookAt(aim); cam.updateMatrixWorld();
+    const step = 1 - Math.pow(0.93, Math.min(6, (performance.now() - prevFrame) / 16.7)); cam.position.lerp(goal, step); aim.lerp(look, step); cam.lookAt(aim); cam.updateMatrixWorld();
     // Le zone toccabili seguono la visuale a ogni fotogramma, anche mentre si muove.
     for (const [id, at] of [["deck31Wrap", deckAt], ["discard31Wrap", discardAt]]) {
       const v = at.clone().project(cam), box = $(id);
