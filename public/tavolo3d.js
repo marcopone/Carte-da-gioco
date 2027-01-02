@@ -68,7 +68,7 @@
     if (!m) {
       const u = url(card);
       m = mesh(cardGeo, [cream, cream, face(u), face("/carte/bg.jpg"), cream, cream], scene);
-      m.position.copy(from); m.scale.setScalar(key[0] === "h" ? 0.7 : "ts".includes(key[0]) ? 1.25 : 1); live.set(key, m);
+      m.position.copy(from); m.scale.setScalar(key[0] === "h" ? 0.6 : "ts".includes(key[0]) ? 1.15 : 1); live.set(key, m);
     }
     m.userData = { pos, rot, t: 0, start: m.position.clone(), r0: m.rotation.clone() };
   }
@@ -154,8 +154,8 @@
     rx = wide ? 4.5 : 3; rz = 2.6;
     const w = stage.clientWidth, h = stage.clientHeight;
     renderer.setSize(w, h, false); cam.aspect = w / h;
-    const d = Math.max((rx + 1.1) / (0.364 * cam.aspect), (rz + 1) * 2.05);
-    goal = V(0, d * 0.94, d * 0.42 + 0.75); look = V(0, -0.2, 0.75); cam.updateProjectionMatrix(); tags = [];
+    const d = Math.max((rx + 1.1) / (0.364 * cam.aspect), (rz + 1) * 2.5);
+    goal = V(0, d * 0.8, d * 0.62); look = V(0, -0.2, -0.6); cam.updateProjectionMatrix(); tags = [];
     buildTable(); figures.clear(); seats = [];
     const seen = new Set(), grid = $("gamePlayers").children, colors = [0x1f4e8c, 0x8c2f39, 0x6b4c9a, 0x2f7d4f, 0xa86a1d, 0x2b6f77, 0x7a3b69, 0x50607a];
     labels.innerHTML = "";
@@ -164,6 +164,13 @@
       const seat = V(cx * (rx + 0.5), 0.4, cz * (rz + 0.5)); seats[i] = seat;
       if (!mine) figure(cx * (rx + 0.75), cz * (rz + 0.75), colors[i % 8], p.eliminated, i);
       const tag = document.createElement("div"); tag.innerHTML = grid[i] ? grid[i].outerHTML : p.name; labels.append(tag);
+      const card = tag.firstElementChild;
+      if (card && s.game === "scommessa" && s.cardsPerHand > 1 && !p.eliminated) {
+        const done = p.tricks || 0, state3 = p.bid == null ? "" : done > p.bid ? "over" : done === p.bid ? "ok" : "";
+        card.classList.add("bet");
+        card.innerHTML = `<div class="who"></div><div class="num ${state3}">${p.bid == null ? "<small>deve scommettere</small>" : `<small>prese</small> ${done} <small>su</small> ${p.bid}`}</div><div class="hp">♥ ${p.lives}</div>`;
+        card.querySelector(".who").textContent = p.name;
+      }
       if (mine) tag.className = "me"; else tags.push([tag, V(seat.x, 1.9, seat.z)]);
       const open = s.revealedHands?.find((r) => r.id === p.id);
       const head = s.game === "scommessa" && s.cardsPerHand === 1 && p.lives > 0 && s.phase !== "lobby";
@@ -174,7 +181,7 @@
         const count = open ? open.cards.length : p.cardCount;
         for (let k = 0; k < count; k++) {
           const off = (k - (count - 1) / 2) * (open ? 0.6 : Math.min(0.3, 1.6 / count));
-          const at = V(cx * (rx - 0.85) - cz * off, 0.05 + k * 0.012, cz * (rz - 0.75) + cx * off);
+          const at = V(cx * (rx - 0.55) - cz * off, 0.05 + k * 0.012, cz * (rz - 0.42) + cx * off);
           place(`h${s.handNumber}-${p.id}-${k}-${open ? url(open.cards[k]) : "back"}`, open?.cards[k], at,
             new T.Euler(0, open ? 0 : Math.atan2(cx, cz), 0), deckAt, seen);
         }
@@ -185,7 +192,7 @@
     if (s.game === "31" && s.discardTop) place("s" + url(s.discardTop), s.discardTop, V(0.65, 0.08, 0), new T.Euler(0, 0.12, 0), seats[s.players.findIndex((p) => p.id === s.lastAction31?.playerId)] || deckAt, seen);
     (s.trickPlays || []).forEach((tp, i) => {
       const seat = seats[s.players.findIndex((p) => p.id === tp.playerId)];
-      if (seat) place(`t${s.handNumber}-${url(tp.card)}`, tp.card, V(seat.x * 0.3, 0.06 + i * 0.012, seat.z * 0.3), new T.Euler(0, (i - 1.5) * 0.09, 0), seat, seen);
+      if (seat) place(`t${s.handNumber}-${url(tp.card)}`, tp.card, V(seat.x * 0.42, 0.06 + i * 0.012, seat.z * 0.26 - 0.1), new T.Euler(0, (i - 1.5) * 0.09, 0), seat, seen);
     });
     live.forEach((m, key) => { if (!seen.has(key) && !m.userData.die) { scene.remove(m); live.delete(key); } });
     events(s);
@@ -217,7 +224,8 @@
     cam.position.lerp(goal, 0.07); aim.lerp(look, 0.07); cam.lookAt(aim); cam.updateMatrixWorld();
     for (const [tag, at] of tags) {
       const v = at.clone().project(cam);
-      tag.style.left = Math.max(8, Math.min(92, (v.x + 1) * 50)) + "%"; tag.style.top = Math.max(12, (1 - v.y) * 50) + "%";
+      const y = (1 - v.y) * 50, m = y < 30 ? 27 : 9;
+      tag.style.left = Math.max(m, Math.min(100 - m, (v.x + 1) * 50)) + "%"; tag.style.top = Math.max(12, y) + "%";
     }
     live.forEach((m, k) => {
       const u = m.userData;
@@ -232,7 +240,7 @@
     renderer.render(scene, cam);
   }
   const handsBtn = document.createElement("button");
-  handsBtn.type = "button"; handsBtn.className = "ghost chip"; handsBtn.textContent = "Vedi mani"; handsBtn.style.display = "none";
+  handsBtn.type = "button"; handsBtn.id = "handsBtn"; handsBtn.textContent = "Vedi mani"; handsBtn.style.display = "none";
   handsBtn.onclick = () => { handsBtn.textContent = document.body.classList.toggle("show-hands") ? "Chiudi mani" : "Vedi mani"; };
   document.querySelector("#gameScreen > .row").append(handsBtn);
   document.body.insertAdjacentHTML("beforeend", '<div id="rot"><p>Ruota il telefono in orizzontale per giocare</p><button type="button">Gioca a schermo intero</button></div>');
