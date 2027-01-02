@@ -182,6 +182,7 @@
         let m = fromPile ? disc : null;
         if (m) disc = null; else m = card(fromPile ? a.drawnCard : null, fromPile ? discPose() : deckPose());
         drawnFor = pid;
+        if (then) discBusy = true;
         if (mine) { setFace(m, a.drawnCard); drawnRect = toDom(m, "#drawn31", 0); return; }
         const f = fan(pid); f.push(m); beep(); if (then) busy.add(pid);
         move(m, layout[pid].pose(f.length - 1, f.length), then);
@@ -257,17 +258,22 @@
     s.players.forEach((p, i) => {
       const a = Math.PI / 2 + ((i - me) * 2 * Math.PI) / n, cx = Math.cos(a), cz = Math.sin(a), mine = i === me;
       const seat = V(cx * (rx + 0.5), 0.4, cz * (rz + 0.5)); seats[i] = seat;
-      if (!mine) figure(cx * (rx + 0.75), cz * (rz + 0.75), colors[i % 8], p.eliminated, i);
+      if (!mine) figure(cx * (rx + 0.75), cz * (rz + 0.75), colors[i % 8], p.eliminated && !(s.cardsPerHand === 1 && s.scommessaSummary?.mode === "head" && !shown()), i);
       const tag = document.createElement("div"); tag.innerHTML = grid[i] ? grid[i].outerHTML : p.name; labels.append(tag);
       const card = tag.firstElementChild;
       const rank = s.game === "uomo_nero" ? (s.uomoNeroRankings || []).indexOf(p.id) : -1;
       if (card && rank >= 0) card.insertAdjacentHTML("beforeend", p.id === s.uomoNeroLoserId ? `<div class="score lost">Asso</div>` : `<div class="score">${rank + 1}°</div>`);
       const result = s.game === "31" && s.revealedHands?.find((r) => r.id === p.id);
       if (card && result) card.insertAdjacentHTML("beforeend", `<div class="score ${result.lostLife ? "lost" : ""}">${Number(result.score)} pt</div>`);
-      if (card && s.game === "scommessa" && s.cardsPerHand === 1 && !p.eliminated) {
-        const row = shown() && s.scommessaSummary?.rows.find((r) => r.id === p.id);
+      const headRow = s.game === "scommessa" && s.cardsPerHand === 1 && s.scommessaSummary?.mode === "head" ? s.scommessaSummary.rows.find((r) => r.id === p.id) : null;
+      if (card && s.game === "scommessa" && s.cardsPerHand === 1 && (!p.eliminated || headRow)) {
+        const row = shown() && headRow;
+        const out = row && p.eliminated ? `<div class="score lost">Eliminato</div>` : "";
+        // Prima di girare la carta le vite restano quelle di prima, per non svelare l'esito.
+        const lives = headRow?.lost && !shown() ? p.lives + 1 : p.lives;
+        card.classList.remove("eliminated");
         card.classList.add("bet");
-        card.innerHTML = `<div class="who"></div>${row ? `<div class="say ${row.lost ? "over" : "ok"}">${["no", false].includes(row.choice) ? "Non prendo" : "Prendo"}</div>` : ""}<div class="hp">♥ ${p.lives}</div>`;
+        card.innerHTML = `<div class="who"></div>${row ? `<div class="say ${row.lost ? "over" : "ok"}">${["no", false].includes(row.choice) ? "Non prendo" : "Prendo"}</div>` : ""}${out}<div class="hp">♥ ${lives}</div>`;
         card.querySelector(".who").textContent = p.name;
       }
       if (card && s.game === "scommessa" && s.cardsPerHand > 1 && !p.eliminated) {
@@ -278,8 +284,9 @@
       }
       if (mine) tag.className = "me"; else tags.push([tag, V(seat.x, 1.9, seat.z)]);
       const open = s.revealedHands?.find((r) => r.id === p.id);
-      const head = s.game === "scommessa" && s.cardsPerHand === 1 && p.lives > 0;
-      const cards = head ? [p.id === s.yourId && s.phase === "head_decision" ? null : p.headCard || null] : open ? open.cards : mine ? [] : Array(p.cardCount).fill(null);
+      const mineRow = s.game === "scommessa" && s.cardsPerHand === 1 && s.scommessaSummary?.mode === "head" ? s.scommessaSummary.rows.find((r) => r.id === p.id) : null;
+      const head = s.game === "scommessa" && s.cardsPerHand === 1 && (p.lives > 0 || Boolean(mineRow));
+      const cards = head ? [p.id === s.yourId && s.phase === "head_decision" ? null : p.headCard || mineRow?.card || null] : open ? open.cards : mine ? [] : Array(p.cardCount).fill(null);
       const spread = s.game === "uomo_nero" && s.uomoNeroSubPhase === "draw" && s.players[s.turnIndex]?.id === s.yourId && s.uomoNeroTargetId === p.id;
       layout[p.id] = { cards, pose: (k, n) => {
         if (spread && performance.now() >= zoomAfter) {
@@ -398,12 +405,11 @@
     try { await document.documentElement.requestFullscreen(); await screen.orientation.lock("landscape"); }
     catch (e) { document.querySelector("#rot p").textContent = "Attiva la rotazione automatica e gira il telefono."; }
   };
-  // Il suono della vita persa aspetta che la carta si sia girata.
-  if (typeof playSound === "function") {
-    const play = playSound;
-    playSound = (name, fallback) => {
-      const wait = name === "lifeLost" && state?.game === "scommessa" && state.cardsPerHand === 1;
-      if (wait) setTimeout(() => play(name, fallback), 1500); else play(name, fallback);
+  // Lampo rosso e suono della vita persa aspettano che la carta si sia girata.
+  if (typeof triggerLifeFlash === "function") {
+    const flash = triggerLifeFlash;
+    triggerLifeFlash = () => {
+      if (state?.game === "scommessa" && state.cardsPerHand === 1) setTimeout(flash, 1500); else flash();
     };
   }
   loop();
