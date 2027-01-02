@@ -478,21 +478,9 @@ function startHandUomoNero(room) {
     idx++;
   }
 
-  for (const p of participants) {
-    p.hand = shuffle(p.hand);
-    if (p.isBot) {
-      let groups = getUomoNeroDiscardGroups(p.hand);
-      while (groups.length > 0) {
-        const g = groups[0];
-        const removeSet = new Set(g.indices);
-        room.discard.push(...g.cards);
-        p.hand = p.hand.filter((_, i) => !removeSet.has(i));
-        groups = getUomoNeroDiscardGroups(p.hand);
-      }
-      if (p.hand.length === 0) recordUomoNeroExit(room, p, "initial");
-    }
-  }
+  for (const p of participants) p.hand = shuffle(p.hand);
 
+  const begin = () => {
   if (checkUomoNeroHandEnd(room)) return;
 
   const firstAliveIdx = room.players.findIndex((p) => p.lives > 0 && !p.isOut && p.hand.length > 0);
@@ -515,6 +503,11 @@ function startHandUomoNero(room) {
   broadcastRoom(room);
   startTurnTimer(room);
   scheduleBotUomoNero(room);
+  };
+  room.uomoNeroSubPhase = "bot_discard";
+  room.lastEvent = `Mano ${room.handNumber} · Scarto iniziale.`;
+  broadcastRoom(room);
+  botDiscardUomo(room, 3000 + crypto.randomInt(0, 1000), begin);
 }
 
 function handleUomoNeroDiscard(room, playerId, cardIndex) {
@@ -559,6 +552,22 @@ function handleUomoNeroDiscard(room, playerId, cardIndex) {
   broadcastRoom(room);
 }
 
+function botDiscardUomo(room, delay, done) {
+  room.uomoNeroSubPhase = "bot_discard";
+  const hand = room.handNumber;
+  const step = () => {
+    if (room.game !== "uomo_nero" || room.phase !== "playing" || room.handNumber !== hand) return;
+    const p = room.players.find((x) => x.isBot && x.lives > 0 && !x.isOut && getUomoNeroDiscardGroups(x.hand).length);
+    if (!p) { room.uomoNeroSubPhase = "draw"; done(); return; }
+    const g = getUomoNeroDiscardGroups(p.hand)[0], removeSet = new Set(g.indices);
+    room.discard.push(...g.cards);
+    p.hand = p.hand.filter((_, i) => !removeSet.has(i));
+    if (p.hand.length === 0) { recordUomoNeroExit(room, p, "discard"); if (checkUomoNeroHandEnd(room)) return; }
+    broadcastRoom(room);
+    setTimeout(step, 300);
+  };
+  setTimeout(step, delay);
+}
 function handleUomoNeroDraw(room, playerId, targetCardIndex) {
   if (room.game !== "uomo_nero" || room.phase !== "playing") return;
   const cur = room.players[room.turnIndex];
@@ -592,19 +601,8 @@ function handleUomoNeroDraw(room, playerId, targetCardIndex) {
   }
 
   if (cur.isBot) {
-    let groups = getUomoNeroDiscardGroups(cur.hand);
-    while (groups.length > 0) {
-      const g = groups[0];
-      const removeSet = new Set(g.indices);
-      room.discard.push(...g.cards);
-      cur.hand = cur.hand.filter((_, i) => !removeSet.has(i));
-      groups = getUomoNeroDiscardGroups(cur.hand);
-    }
-    if (cur.hand.length === 0) {
-      recordUomoNeroExit(room, cur, "discard");
-      if (checkUomoNeroHandEnd(room)) return;
-    }
-    advanceTurnUomoNero(room);
+    botDiscardUomo(room, 900, () => advanceTurnUomoNero(room));
+    broadcastRoom(room);
     return;
   }
 
