@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Hub Carte Napoletane</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0d261d" />
@@ -386,6 +386,8 @@
     }
     @keyframes eliminatedPop { 0% { opacity: 0; transform: scale(0.82); } 12% { opacity: 1; transform: scale(1); } 78% { opacity: 1; } 100% { opacity: 0; } }
   </style>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="stylesheet" href="/stile.css" />
 </head>
 <body>
   <div id="lifeFlash" class="life-flash"></div>
@@ -464,6 +466,7 @@
       </div>
       <div id="edit31Opts" class="stack" style="display:none">
         <div class="field-row"><span class="muted">Senza pietà</span><input id="editNoMercy31" type="checkbox" /></div>
+          <div class="field-row"><span class="muted">Non si bussa al primo giro</span><input id="editNoFirstKnock" type="checkbox" /></div>
       </div>
       <div id="editUomoNeroOpts" class="stack" style="display:none">
         <div class="field-row"><span class="muted">Modalità a vite</span><input id="editUomoNeroLivesMode" type="checkbox" /></div>
@@ -506,6 +509,7 @@
           </select>
         </div>
         <div class="field-row"><span class="muted">Chi prende inizia</span><input id="editLeaderChk" type="checkbox" /></div>
+          <div class="field-row"><span class="muted">Massimo 5 carte</span><input id="editFiveChk" type="checkbox" /></div>
       </div>
       <button id="saveSettingsBtn">Salva</button>
     </div>
@@ -565,6 +569,7 @@
         </div>
         <div id="create31Opts" class="stack" style="display:none">
           <div class="field-row"><span class="muted">Senza pietà</span><input id="createNoMercy31" type="checkbox" /></div>
+          <div class="field-row"><span class="muted">Non si bussa al primo giro</span><input id="createNoFirstKnock" type="checkbox" /></div>
         </div>
         <div id="createUomoNeroOpts" class="stack" style="display:none">
           <div class="field-row"><span class="muted">Modalità a vite</span><input id="createUomoNeroLivesMode" type="checkbox" /></div>
@@ -607,6 +612,7 @@
             </select>
           </div>
           <div class="field-row"><span class="muted">Chi prende inizia</span><input id="leaderFollowsChk" type="checkbox" /></div>
+          <div class="field-row"><span class="muted">Massimo 5 carte</span><input id="fiveChk" type="checkbox" /></div>
         </div>
         <button id="confirmCreateBtn">Entra nella sala d'attesa</button>
       </div>
@@ -1089,7 +1095,7 @@
       const rawLadder = inRoom && state.scommessaSettings ? (state.scommessaSettings.ladderMode || (state.scommessaSettings.ladderBounce ? "bounce" : "one")) : el("ladderModeSel").value;
       const scommessaCfg = inRoom && state.scommessaSettings
         ? { ...state.scommessaSettings, ladderMode: rawLadder }
-        : { specialCard: el("specialCardSel").value, ladderMode: rawLadder, leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) };
+        : { specialCard: el("specialCardSel").value, ladderMode: rawLadder, leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked), fiveCards: el("fiveChk").checked };
       return { inRoom, game, lives, noMercy31, uomoNeroLivesMode, bots, timerOn, timerSec, scommessaCfg };
     }
 
@@ -1112,14 +1118,14 @@
         return [
           { title: "Obiettivo e punteggio", items: ["Hai sempre 3 carte in mano. Il punteggio vale la somma più alta delle carte dello stesso seme.", "Valori: Asso = 11, Figure = 10, numeri 2–7 = valore nominale.", "L'ordine del primo giocatore ruota a ogni mano."] },
           { title: "Come si svolge il turno", items: ["Pesca dal mazzo o dagli scarti, poi scarta una carta.", "Con 31 servito puoi chiamare 31.", "Bussare: ogni altro giocatore vivo fa un ultimo giro, poi chi ha il punteggio più basso perde 1 vita (oppure tutti tranne chi ha il punteggio più alto con Senza pietà)."] },
-          { title: inRoom ? "Configurazione di questa partita" : "Opzioni di creazione", items: [`Vite (${lives}): vite iniziali per giocatore.`, noMercy31 ? "Senza pietà (attiva): a fine turno perde 1 vita chi non è sul punteggio massimo." : "Senza pietà (disattivata): regole 31 standard.", `Bot (${bots}): avversari automatici con nomi sorteggiati.`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo)."] }
+          { title: inRoom ? "Configurazione di questa partita" : "Opzioni di creazione", items: [`Vite (${lives}): vite iniziali per giocatore.`, (inRoom ? state.noFirstKnock : el("createNoFirstKnock").checked) ? "Primo giro (attiva): in ogni mano non si può bussare finché tutti non hanno giocato un turno." : "Primo giro (disattivata): si può bussare subito.", noMercy31 ? "Senza pietà (attiva): a fine turno perde 1 vita chi non è sul punteggio massimo." : "Senza pietà (disattivata): regole 31 standard.", `Bot (${bots}): avversari automatici con nomi sorteggiati.`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo)."] }
         ];
       }
       const jollyTxt = scommessaCfg.specialCard === "asso" ? "Asso di Denari" : "Re di Denari";
       return [
         { title: "Obiettivo e prese", items: ["Dichiari quante prese farai nella mano; a fine mano perdi tante vite quanta è la distanza tra scommessa e prese.", "La somma delle scommesse non può pareggiare le carte distribuite (vincolo solo sull'ultimo giocatore)."] },
         { title: "Carta in testa", items: ["Nella mano da 1 carta vedi le carte degli altri e scegli se Prendere o Non prendere la più alta."] },
-        { title: inRoom ? "Configurazione di questa partita" : "Opzioni e varianti di Scommessa", items: [`Vite (${lives}).`, `Bot (${bots}).`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo).", `Jolly (${jollyTxt}).`, ladderLabel(scommessaCfg.ladderMode), scommessaCfg.leaderFollowsTrick ? "Chi prende inizia (attivo)." : "Chi prende inizia (disattivo)."] }
+        { title: inRoom ? "Configurazione di questa partita" : "Opzioni e varianti di Scommessa", items: [`Vite (${lives}).`, `Bot (${bots}).`, timerOn ? `Timer turno (${timerSec} sec).` : "Timer turno (disattivo).", `Jolly (${jollyTxt}).`, ladderLabel(scommessaCfg.ladderMode), "Massimo 5 carte (" + (scommessaCfg.fiveCards || (inRoom ? state.players.length : bots + 1) >= 7 ? "attiva" : "disattivata") + "): se attiva, si parte da 5 carte (poi 4, 3, 2, 1) con qualsiasi numero di giocatori, e 5 resta il massimo anche quando si risale o si ricomincia. È obbligatoria con 7 o 8 giocatori.", "Si gioca fino a 8 giocatori.", scommessaCfg.leaderFollowsTrick ? "Chi prende inizia (attivo)." : "Chi prende inizia (disattivo)."] }
       ];
     }
 
@@ -1223,6 +1229,7 @@
       el("infoBtn").style.display = "inline-flex"; el("backGamesBtn").style.display = "inline-block"; el("leaveLobbyBtn").style.display = "none";
       el("createLives").value = game === "scommessa" ? 2 : 3;
       el("createNoMercy31").checked = false;
+      el("createNoFirstKnock").checked = false;
       el("createUomoNeroLivesMode").checked = false;
       el("createBots").value = 0;
       syncCreateGameOptions();
@@ -1264,10 +1271,11 @@
       const ladderMode = el("ladderModeSel").value;
       socket.emit("room:create", {
         name: el("nameInput").value, playerId: roomPlayerId, resumeToken: roomPlayerId, game: selectedGame, lives: el("createLives").value,
+        noFirstKnock: selectedGame === "31" && el("createNoFirstKnock").checked,
         noMercy31: selectedGame === "31" ? Boolean(el("createNoMercy31").checked) : false,
         uomoNeroLivesMode: selectedGame === "uomo_nero" ? Boolean(el("createUomoNeroLivesMode").checked) : false,
         botCount: el("createBots").value, timerEnabled: el("createTimerEnabled").checked, turnTimer: el("createTimerSec").value,
-        scommessaSettings: { specialCard: el("specialCardSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked) }
+        scommessaSettings: { specialCard: el("specialCardSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("leaderFollowsChk").checked), fiveCards: chosen("fiveChk") }
       });
     };
     el("confirmJoinBtn").onclick = () => { if (!el("nameInput").value.trim()) return; clearEndVisuals(); socket.emit("room:join", { code: el("joinCodeInput").value, name: el("nameInput").value, playerId: roomPlayerId, resumeToken: roomPlayerId }); };
@@ -1291,6 +1299,9 @@
       if (!state) return;
       el("editLives").value = state.livesSetting;
       el("editNoMercy31").checked = Boolean(state.noMercy31);
+      el("editNoFirstKnock").checked = Boolean(state.noFirstKnock);
+      el("editFiveChk").disabled = false;
+      el("editFiveChk").checked = Boolean(state.scommessaSettings?.fiveCards);
       el("editUomoNeroLivesMode").checked = Boolean(state.uomoNeroLivesMode);
       el("editBots").value = state.botCountSetting;
       el("editTimerEnabled").checked = state.timerEnabled;
@@ -1310,11 +1321,12 @@
       const ladderMode = el("editLadderSel").value;
       socket.emit("room:settings", {
         lives: el("editLives").value,
+        noFirstKnock: state?.game === "31" && el("editNoFirstKnock").checked,
         noMercy31: state?.game === "31" ? Boolean(el("editNoMercy31").checked) : false,
         uomoNeroLivesMode: state?.game === "uomo_nero" ? Boolean(el("editUomoNeroLivesMode").checked) : false,
         botCount: el("editBots").value,
         timerEnabled: el("editTimerEnabled").checked, turnTimer: el("editTimerSec").value,
-        scommessaSettings: { specialCard: el("editSpecialSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("editLeaderChk").checked) }
+        scommessaSettings: { specialCard: el("editSpecialSel").value, ladderMode, ladderBounce: ladderMode === "bounce", leaderFollowsTrick: Boolean(el("editLeaderChk").checked), fiveCards: chosen("editFiveChk") }
       });
       el("settingsModal").classList.remove("show");
     };
@@ -1668,6 +1680,8 @@
         if (s.game === "uomo_nero") parts.unshift(s.uomoNeroLivesMode ? `a vite (${s.livesSetting})` : "classifica");
         else parts.unshift(`${s.livesSetting} vite`);
         if (s.game === "31" && s.noMercy31) parts.push("senza pietà");
+        if (s.game === "31" && s.noFirstKnock) parts.push("no bussata al 1° giro");
+        if (s.game === "scommessa" && (s.scommessaSettings?.fiveCards || s.players.length >= 7)) parts.push("max 5 carte");
         if (s.timerEnabled) parts.push(`${s.turnTimerSetting} sec`);
         if (s.game === "scommessa" && s.scommessaSettings) {
           parts.push(s.scommessaSettings.specialCard === "asso" ? "Asso jolly" : "Re jolly");
@@ -1892,7 +1906,7 @@
 
         const hasDrawn = Boolean(s.drawnCard);
         const myTurn31 = cur && cur.id === s.yourId && s.phase === "playing";
-        el("knock31Btn").disabled = !myTurn31 || hasDrawn || Boolean(s.knockerId);
+        el("knock31Btn").disabled = !myTurn31 || hasDrawn || Boolean(s.knockerId) || (s.noFirstKnock && s.turnCountInHand <= s.players.filter((p) => p.lives > 0).length);
         el("deck31").innerHTML = s.deckCount > 0 ? cardHtml(null, myTurn31 && !hasDrawn ? `onclick="draw31('deck')"` : "", true) : `<span class="chip">Vuoto</span>`;
         el("discard31").innerHTML = s.discardTop ? cardHtml(s.discardTop, myTurn31 && !hasDrawn ? `onclick="draw31('discard')"` : "", false) : `<span class="chip">Vuoto</span>`;
 
@@ -2186,6 +2200,28 @@
     el("solitaireAgainBtn").onclick = startSolitaire;
     el("solitaireHomeBtn").onclick = () => showGamePicker();
     el("solitaireFinishBtn").onclick = solFinish;
+  </script>
+<button type="button" id="fsBtn" aria-label="Schermo intero">⛶</button>
+  <script>
+    function chosen(id) { const c = el(id); return c.disabled ? c.dataset.prev === "true" : c.checked; }
+    function lockFive(id, forced) {
+      const c = el(id);
+      if (forced && !c.disabled) { c.dataset.prev = c.checked; c.checked = true; c.disabled = true; }
+      else if (!forced && c.disabled) { c.checked = c.dataset.prev === "true"; c.disabled = false; }
+    }
+    function syncFive() {
+      lockFive("fiveChk", Number(el("createBots").value) + 1 >= 7);
+      const humans = state ? state.players.filter((p) => !p.isBot).length : 1;
+      lockFive("editFiveChk", Number(el("editBots").value) + humans >= 7);
+    }
+    ["click", "input", "change"].forEach((ev) => document.addEventListener(ev, () => setTimeout(syncFive, 0)));
+    el("fsBtn").onclick = () => {
+      const d = document.documentElement;
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (d.requestFullscreen) d.requestFullscreen().catch(() => {});
+      else alert("Su iPhone: tocca Condividi, poi Aggiungi alla schermata Home e apri il gioco dall'icona.");
+    };
+    if (navigator.standalone) el("fsBtn").style.display = "none";
   </script>
 </body>
 </html>
