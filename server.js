@@ -694,6 +694,7 @@ function publicRoomState(room) {
     remainingTurnsAfterKnock: room.remainingTurnsAfterKnock,
     deckCount: room.deck.length,
     discardCount: room.discard.length,
+    discardPile: room.game === "uomo_nero" ? room.discard : undefined,
     discardTop: room.discard[room.discard.length - 1] || null,
     revealedHands: showAll31
       ? room.players.filter((p) => p.hand.length > 0).map((p) => ({
