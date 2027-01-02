@@ -16,12 +16,12 @@ body.t3d #mainShell{position:fixed;top:0;bottom:0;left:50%;transform:translateX(
 body.t3d #stage3d{position:absolute;inset:0;height:100%;margin:0}
 body.t3d .topbar{position:absolute;right:6px;top:4px;z-index:25;margin:0;zoom:.6}
 body.t3d #appTitle{display:none}
-body.t3d #gameScreen>.row:first-child{position:absolute;left:6px;top:4px;z-index:6;flex-direction:column;align-items:flex-start;gap:3px;max-width:150px}
+body.t3d #gameScreen>.row:first-child{position:absolute;left:6px;top:4px;z-index:6;flex-direction:column;align-items:flex-start;gap:3px;max-width:135px}
 body.t3d .chip{font-size:10px;padding:2px 8px}
 body.t3d #turnBanner{position:absolute;left:6px;bottom:42px;z-index:6;max-width:130px;margin:0;padding:5px 10px;border-radius:12px;font-size:12px}
 body.t3d #hand31,body.t3d #handScommessa,body.t3d #unHandCards{position:absolute;left:50%;bottom:-2dvh;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:nowrap;justify-content:center;gap:4px;width:max-content;max-width:62%;padding:0;margin:0;perspective:600px}
 body.t3d #hand31 .card-slot,body.t3d #handScommessa .card-slot,body.t3d #unHandCards .card-slot{flex:0 1 auto;min-width:0}
-body.t3d #hand31 .card-img,body.t3d #handScommessa .card-img,body.t3d #unHandCards .card-img{width:auto;max-width:none;height:min(29dvh,130px);transform:rotateX(24deg);transform-origin:50% 100%}
+body.t3d #hand31 .card-img,body.t3d #handScommessa .card-img,body.t3d #unHandCards .card-img{width:auto;max-width:none;height:min(27dvh,122px);transform:rotateX(24deg);transform-origin:50% 100%}
 body.t3d #table31 .muted,body.t3d #handScommessaWrap .muted,body.t3d #myHudScommessa,body.t3d #myHeadCard,body.t3d #unHandCards~*,body.t3d #tableUomoNero .panel strong{display:none!important}
 body.t3d #tableUomoNero .panel{background:none;border:0;padding:0}
 body.t3d #unShuffleBtn{position:absolute;left:6px;bottom:80px;z-index:9}
@@ -45,7 +45,7 @@ body.t3d .labels>div.me{left:6px;bottom:4px;top:auto;transform:none}
 #rot{display:none;position:fixed;inset:0;z-index:2000;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:40px;font-size:22px;background:#071916;color:#e3bd6a}
 @media (orientation:portrait) and (max-width:700px){body.t3d #rot{display:flex}}
 body.t3d .fx-card{display:none}
-body.t3d.g31 #drawn31Wrap{left:50%;right:auto;bottom:31dvh;transform:translateX(-50%)}
+body.t3d.g31 #drawn31Wrap{left:50%;right:auto;bottom:28dvh;transform:translateX(-50%)}
 body.t3d.g31 #summaryBox{display:none}
 body.t3d.g31.show-hands #summaryBox{display:flex}
 h1{background:linear-gradient(#fff1c9,#d6a84f);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -54,3 +54,16 @@ body:not(.t3d) button:not(.ghost):not(.danger):not(.stepper-btn):not(.solitaire-
 input:not([type=checkbox]),select{background:rgba(0,0,0,.28);border:1px solid rgba(227,189,106,.35)}
 input[type=checkbox]{accent-color:#e3bd6a;width:22px;height:22px}
 .game-cover-card{border-color:rgba(227,189,106,.55)}
+body.t3d .labels .p-card.bet{gap:1px;padding:3px 10px;text-align:center;min-width:92px}
+.bet .who{font-size:16px;font-weight:700}
+.bet .num{font-size:30px;font-weight:900;line-height:1.1;color:#ffd76a}
+.bet .num small{font-size:15px;font-weight:600;color:#cfe0d8}
+.bet .num.ok{color:#5ee59a}.bet .num.over{color:#ff6b6b}
+.bet .hp{font-size:13px;color:#cfe0d8}
+body.t3d #handsBtn{margin-top:4px;display:inline-flex;align-items:center;gap:7px;padding:8px 16px;font-size:13px;font-weight:800;border:0;border-radius:999px;background:linear-gradient(#f6dc97,#c9963f);color:#241706;box-shadow:0 4px 0 #7d5a20,0 8px 16px rgba(0,0,0,.45)}
+body.t3d #handsBtn::before{content:"";width:16px;height:10px;border:2px solid currentColor;border-radius:50%;background:radial-gradient(circle,currentColor 2.5px,transparent 3px)}
+body.t3d #handsBtn[style*="none"]{display:none}
+body.t3d.g31.show-hands #summaryBox{flex-direction:column;gap:6px;padding:10px;top:6%;max-height:64%;border:1px solid rgba(227,189,106,.6);box-shadow:0 18px 40px rgba(0,0,0,.6)}
+body.t3d #summaryBox .panel{flex:none;padding:6px 10px}
+body.t3d #summaryBox .card-img{width:auto;height:64px}
+body.t3d.g31.show-hands #nextRoundBtn{top:74%}
