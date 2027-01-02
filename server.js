@@ -85,7 +85,7 @@ function makeCode() {
 }
 
 function maxPlayersForGame(game) {
-  if (game === "scommessa") return 6;
+  if (game === "scommessa") return 8;
   if (game === "uomo_nero") return 6;
   return 8;
 }
@@ -663,6 +663,7 @@ function publicRoomState(room) {
     turnCountInHand: room.turnCountInHand,
     livesSetting: room.livesSetting,
     noMercy31: Boolean(room.noMercy31),
+    noFirstKnock: Boolean(room.noFirstKnock),
     uomoNeroLivesMode: Boolean(room.uomoNeroLivesMode),
     uomoNeroSubPhase: room.uomoNeroSubPhase || "draw",
     uomoNeroTargetId: targetPlayer ? targetPlayer.id : null,
@@ -1019,7 +1020,8 @@ function scheduleBot31(room) {
     if (!cur || cur.id !== p.id) return;
     const score = handScore31(cur.hand);
     if (score === 31) return resolveThirtyOne31(room, [cur]);
-    if (!room.knockerId && room.turnCountInHand > activePlayers(room).length && score >= 24) {
+    const firstRound = room.turnCountInHand <= activePlayers(room).length;
+    if (!room.knockerId && !(firstRound && room.noFirstKnock) && score >= (firstRound ? 27 : 24)) {
       room.knockerId = cur.id;
       room.remainingTurnsAfterKnock = Math.max(0, activePlayers(room).length - 1);
       room.lastEvent = `${cur.name} ha bussato.`;
@@ -1086,8 +1088,9 @@ function startHandScommessa(room) {
 
   const initialN = Math.max(alive.length, room.initialPlayersCount || alive.length);
   const ladderMode = normalizeLadderMode(room.scommessaSettings.ladderMode, room.scommessaSettings.ladderBounce);
+  const top = room.scommessaSettings.fiveCards || initialN >= 7 ? 5 : initialN;
   if (!room.cardsPerHand) {
-    room.cardsPerHand = initialN;
+    room.cardsPerHand = top;
     room.scaleDir = -1;
     room.dealerIndex = room.players.findIndex((p) => p.lives > 0);
   } else {
@@ -1098,13 +1101,13 @@ function startHandScommessa(room) {
         if (room.prevCards === 1) room.scaleDir = 1;
       } else {
         room.cardsPerHand += 1;
-        if (room.cardsPerHand >= initialN) {
-          room.cardsPerHand = initialN;
+        if (room.cardsPerHand >= top) {
+          room.cardsPerHand = top;
           room.scaleDir = -1;
         }
       }
     } else if (ladderMode === "restart") {
-      room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : initialN;
+      room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : top;
     } else {
       room.cardsPerHand = room.cardsPerHand > 1 ? room.cardsPerHand - 1 : 1;
     }
@@ -1446,7 +1449,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("room:create", ({ name, playerId, resumeToken, game = "31", lives, noMercy31 = false, uomoNeroLivesMode = false, botCount = 0, timerEnabled = false, turnTimer = 30, scommessaSettings = {} }) => {
+  socket.on("room:create", ({ name, playerId, resumeToken, game = "31", lives, noMercy31 = false, noFirstKnock = false, uomoNeroLivesMode = false, botCount = 0, timerEnabled = false, turnTimer = 30, scommessaSettings = {} }) => {
     if (socket.data.roomCode) removePlayerFromRoom(socket, true);
     const cleanGame = game === "scommessa" ? "scommessa" : (game === "uomo_nero" ? "uomo_nero" : "31");
     const defaultLives = cleanGame === "scommessa" ? 2 : 3;
@@ -1468,6 +1471,7 @@ io.on("connection", (socket) => {
       turnCountInHand: 0,
       livesSetting: initialLives,
       noMercy31: cleanGame === "31" ? Boolean(noMercy31) : false,
+      noFirstKnock: cleanGame === "31" && Boolean(noFirstKnock),
       uomoNeroLivesMode: cleanGame === "uomo_nero" ? Boolean(uomoNeroLivesMode) : false,
       uomoNeroSubPhase: "draw",
       uomoNeroStarterIndex: null,
@@ -1506,7 +1510,8 @@ io.on("connection", (socket) => {
         specialCard: normalizeSpecialCard(scommessaSettings.specialCard),
         ladderMode,
         ladderBounce: ladderMode === "bounce",
-        leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick)
+        leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick),
+        fiveCards: Boolean(scommessaSettings.fiveCards)
       },
       players: [{
         id: socket.id,
@@ -1591,12 +1596,13 @@ io.on("connection", (socket) => {
     broadcastRoom(room);
   });
 
-  socket.on("room:settings", ({ lives, noMercy31, uomoNeroLivesMode, botCount, timerEnabled, turnTimer, scommessaSettings }) => {
+  socket.on("room:settings", ({ lives, noMercy31, noFirstKnock, uomoNeroLivesMode, botCount, timerEnabled, turnTimer, scommessaSettings }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.id || room.phase !== "lobby") return;
     if (room.game === "31" && typeof noMercy31 === "boolean") {
       room.noMercy31 = noMercy31;
     }
+    if (room.game === "31" && typeof noFirstKnock === "boolean") room.noFirstKnock = noFirstKnock;
     if (room.game === "uomo_nero" && typeof uomoNeroLivesMode === "boolean") {
       room.uomoNeroLivesMode = uomoNeroLivesMode;
     }
@@ -1613,7 +1619,8 @@ io.on("connection", (socket) => {
         specialCard: normalizeSpecialCard(scommessaSettings.specialCard),
         ladderMode,
         ladderBounce: ladderMode === "bounce",
-        leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick)
+        leaderFollowsTrick: Boolean(scommessaSettings.leaderFollowsTrick),
+        fiveCards: Boolean(scommessaSettings.fiveCards)
       };
     }
     syncBotsToCapacity(room, botCount);
@@ -1682,6 +1689,7 @@ io.on("connection", (socket) => {
         turnCountInHand: 0,
         livesSetting: room.livesSetting,
         noMercy31: Boolean(room.noMercy31),
+        noFirstKnock: Boolean(room.noFirstKnock),
         uomoNeroLivesMode: Boolean(room.uomoNeroLivesMode),
         uomoNeroSubPhase: "draw",
         uomoNeroStarterIndex: null,
@@ -1784,6 +1792,7 @@ io.on("connection", (socket) => {
     if (!room || room.game !== "31" || room.phase !== "playing" || room.pendingDraw) return;
     const cur = room.players[room.turnIndex];
     if (!cur || cur.id !== socket.id || room.knockerId) return;
+    if (room.noFirstKnock && room.turnCountInHand <= activePlayers(room).length) return;
     const aliveCount = activePlayers(room).length;
     room.knockerId = cur.id;
     room.remainingTurnsAfterKnock = Math.max(0, aliveCount - 1);
