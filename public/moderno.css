@@ -81,7 +81,7 @@ body.t3d .labels>.far .bet .num,body.t3d .labels>.me .bet .num{font-size:24px}
 .labels .score{font-size:24px;font-weight:900;line-height:1.1;color:#241706;background:#ffd76a;border-radius:10px;padding:0 10px}
 .labels .score.lost{background:#ff6b6b;color:#fff}
 body.t3d #turnBanner{bottom:38px}
-body.t3d #unShuffleBtn{bottom:78px;zoom:.7}
+body.t3d #unShuffleBtn{bottom:112px;zoom:.7}
 body.t3d.gun #summaryBox{top:auto;bottom:34dvh;width:auto;background:none;border:0;overflow:visible}
 body.t3d.gun #summaryBox .field-row,body.t3d.gun #summaryBox strong{display:none}
 body.t3d.gun #summaryBox .panel{background:none;border:0;padding:0}
@@ -96,9 +96,12 @@ body.revealed #headBar,body.revealed #turnBanner{display:none!important}
 .bet .say{font-size:24px;font-weight:900}.bet .say.ok{color:#5ee59a}.bet .say.over{color:#ff6b6b}
 #sol3d{position:fixed;left:0;top:0;z-index:40;display:none}
 body.sol{overflow:hidden}
-body.sol #solitaireStatus,body.sol #solitaireMoves{position:fixed;z-index:41;top:4px;font-size:11px;padding:3px 10px}
-body.sol #solitaireStatus{left:6px;max-width:42%}body.sol #solitaireMoves{left:50%}
-body.sol .topbar{position:fixed;right:6px;top:2px;z-index:41;zoom:.6;margin:0}
-body.sol #appTitle,body.sol #fsBtn{display:none}
-body.sol #solitaireFinalPanel,body.sol #solitaireResult{position:fixed;z-index:42;right:6px;bottom:6px;width:160px;font-size:11px;background:rgba(6,20,17,.95)}
-body.sol #solitaireResult{right:50%;bottom:50%;transform:translate(50%,50%);width:260px}
+body.sol #fsBtn{display:none}
+#solHud{display:none;position:fixed;inset:0;z-index:41;pointer-events:none;color:#fff}
+#solHud button{pointer-events:auto;padding:5px 12px;font-size:12px;border-radius:999px;margin:0;width:auto}
+#solHud .bar{position:absolute;left:6px;right:6px;top:4px;display:flex;gap:8px;align-items:center;font-size:12px}
+#solHud .bar span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#cfe0d8}
+#solHud>[data-do="end"]{position:absolute;right:8px;bottom:8px}
+#solHud .end{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);flex-direction:column;align-items:center;gap:8px;width:290px;padding:16px;text-align:center;border:1px solid #e3bd6a;border-radius:18px;background:rgba(6,20,17,.96);pointer-events:auto}
+#solHud .end strong{font-size:38px;color:#ffd76a}#solHud .end p{margin:0;font-size:13px}
+body.t3d.revealed #nextRoundBtn{top:46%}
