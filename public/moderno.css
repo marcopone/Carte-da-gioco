@@ -11,21 +11,31 @@ input,select{border-radius:12px}
 .game-cover-card::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.9))}
 .panel{border-radius:18px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}
 .solitaire-board-wrap{perspective:1100px}.solitaire-board{transform:rotateX(16deg);transform-origin:50% 100%}
-body.t3d{padding:0;margin:0}
-body.t3d .shell{max-width:none;min-height:100dvh;border-radius:0;margin:0;padding:6px max(12px,env(safe-area-inset-right)) 70px max(12px,env(safe-area-inset-left))}
-body.t3d .topbar{margin:0;zoom:.65}
-body.t3d #gameScreen{gap:4px}
-body.t3d .chip{font-size:11px;padding:4px 10px}
-body.t3d #turnBanner{align-self:center;width:auto;padding:4px 18px;border-radius:999px;font-size:13px}
-body.t3d #stage3d{height:68dvh}
-body.t3d #hand31,body.t3d #handScommessa,body.t3d #unHandCards{justify-content:center;perspective:700px;position:relative;z-index:5}
-body.t3d #hand31 .card-img,body.t3d #handScommessa .card-img,body.t3d #unHandCards .card-img{width:auto;height:clamp(76px,23dvh,140px);transform:rotateX(22deg)}
-body.t3d #hand31,body.t3d #handScommessa{margin-top:-15dvh}
-body.t3d #hand31Label,body.t3d #table31 .muted{display:none}
+html:has(body.t3d),body.t3d{padding:0;margin:0;overflow:hidden;height:100%;background:#000!important}
+body.t3d #mainShell{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,220dvh);max-width:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#154236,#061512 75%)}
+body.t3d #stage3d{position:absolute;inset:0;height:100%;margin:0}
+body.t3d .topbar{position:absolute;right:6px;top:4px;z-index:25;margin:0;zoom:.6}
+body.t3d #appTitle{display:none}
+body.t3d #gameScreen>.row:first-child{position:absolute;left:6px;top:4px;z-index:6;flex-direction:column;align-items:flex-start;gap:3px;max-width:150px}
+body.t3d .chip{font-size:10px;padding:2px 8px}
+body.t3d #turnBanner{position:absolute;left:6px;bottom:42px;z-index:6;max-width:130px;margin:0;padding:5px 10px;border-radius:12px;font-size:12px}
+body.t3d #hand31,body.t3d #handScommessa,body.t3d #unHandCards{position:absolute;left:50%;bottom:-2dvh;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:nowrap;justify-content:center;gap:4px;width:max-content;max-width:62%;padding:0;margin:0;perspective:600px}
+body.t3d #hand31 .card-slot,body.t3d #handScommessa .card-slot,body.t3d #unHandCards .card-slot{flex:0 1 auto;min-width:0}
+body.t3d #hand31 .card-img,body.t3d #handScommessa .card-img,body.t3d #unHandCards .card-img{width:auto;max-width:none;height:min(29dvh,130px);transform:rotateX(24deg);transform-origin:50% 100%}
+body.t3d #table31 .muted,body.t3d #handScommessaWrap .muted,body.t3d #myHudScommessa,body.t3d #myHeadCard,body.t3d #unHandCards~*,body.t3d #tableUomoNero .panel strong{display:none!important}
 body.t3d #tableUomoNero .panel{background:none;border:0;padding:0}
-body.t3d #bidBar,body.t3d #headBar{position:fixed;left:50%;top:48%;transform:translate(-50%,-50%);z-index:20;background:rgba(6,20,17,.92);align-items:center;max-width:90vw}
-body.t3d #myHeadCard{display:none!important}
-body.t3d #nextRoundBtn{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:30;white-space:nowrap}
+body.t3d #unShuffleBtn{position:absolute;left:6px;bottom:80px;z-index:9}
+body.t3d #drawn31Wrap{position:absolute;right:8px;bottom:4px;z-index:9}
+body.t3d #drawn31 .card-img{width:auto;height:min(27dvh,120px);outline:3px solid #e3bd6a}
+body.t3d #stage3d #knock31Btn{right:8px;bottom:34dvh;zoom:.7}
+body.t3d #bidBar,body.t3d #headBar{position:absolute;left:50%;bottom:31dvh;transform:translateX(-50%);z-index:20;width:max-content;max-width:80%;padding:6px 12px;gap:4px;align-items:center;background:rgba(6,20,17,.94)}
+body.t3d #summaryBox{position:absolute;left:50%;top:8%;transform:translateX(-50%);z-index:28;width:min(420px,80%);max-height:52%;overflow:auto;background:rgba(6,20,17,.95);border-radius:14px}
+body.t3d #summaryBox:empty{display:none}
+body.t3d #nextRoundBtn{position:absolute;left:50%;top:63%;transform:translateX(-50%);z-index:30;white-space:nowrap}
+body.t3d #fsBtn{top:46px;right:8px;bottom:auto;width:34px;height:34px;font-size:16px}
+body.t3d .labels .p-card{padding:3px 9px;gap:6px;border-radius:12px;flex-direction:column;zoom:1.1}
+body.t3d .labels .p-card>*{margin:0;gap:4px}
+body.t3d .labels>div.me{left:6px;bottom:4px;top:auto;transform:none}
 .labels .p-card{border-radius:999px;display:flex;gap:10px;align-items:center;box-shadow:none;backdrop-filter:blur(8px)}
 #stage3d>#feltUomoNero #unTargetWrap{position:absolute;left:10%;right:10%;top:18%;opacity:0;pointer-events:none;transition:opacity .5s .4s}
 #stage3d.drawing #unTargetWrap{opacity:1!important;pointer-events:auto!important}
